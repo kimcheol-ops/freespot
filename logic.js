@@ -1,6 +1,6 @@
 /* 쉼표지도(FreeSpot) 공통 로직 — 앱과 시뮬레이션이 같은 파일을 씁니다.
  * 화면·네트워크와 떨어진 순수 함수만 둡니다(시험하기 쉽게).
- * 버전: logic v0.1 (설계값)
+ * 버전: logic v0.2 (설계값 PARAMS_V01 + 시뮬레이션 보정값 PARAMS)
  */
 (function (root) {
   'use strict';
@@ -35,11 +35,19 @@
     comboStoreRadius: 1000,
     weights: { dist: 1.0, free: 0.35, open: 0.3, conf: 0.2, pub: 0.15, safety: 0.1 },
     unknownFeePenalty: 0.15,
-    closedPenalty: 0.9
+    closedPenalty: 0.9,
+    // v0.2 에서 새로 생긴 값(v0.1 에선 없던 것과 같은 효과가 나게 둠)
+    urgentDist: 1, safeDist: 1, doubtShare: 0, doubtMinKnown: 8,
+    driveSpeedKmh: 999, driveRadiusStep: 1
   };
   function cloneParams(p) { return JSON.parse(JSON.stringify(p)); }
+  // v0.2 보정값: 2026-12-17 시뮬레이션 격자 탐색 122조합(tests/sim_results.json), 처음 보는 세계에서 재검증
   var PARAMS = cloneParams(PARAMS_V01);
-  /*@TUNED@*/
+  PARAMS.dedupRadius = { parking: 120, toilet: 50, lodging: 120, water: 30, convenience: 60, mart: 160, food: 50, cctv: 16 };
+  PARAMS.nameSimThreshold = 0.45; PARAMS.nearRatio = 0.25;
+  PARAMS.weights.open = 0.5; PARAMS.comboToiletRadius = 450;
+  PARAMS.urgentDist = 2; PARAMS.safeDist = 1.5; PARAMS.doubtShare = 0.35;
+  PARAMS.requeryDistance = 400; PARAMS.requeryMinSec = 90; PARAMS.driveSpeedKmh = 30; PARAMS.driveRadiusStep = 1;
 
   // ───────────────────────── 기본 계산 ─────────────────────────
   function toRad(d) { return d * Math.PI / 180; }
@@ -417,9 +425,10 @@
   var MODES = {
     basic:  { ko: '기본',       scale: 1500, freeOnly: false, mustOpen: false },
     free:   { ko: '무료만',     scale: 2500, freeOnly: true,  mustOpen: false },
-    urgent: { ko: '급해요',     scale: 400,  freeOnly: false, mustOpen: true, cats: ['toilet'] },
+    // v0.2: 급해요는 거리 비중을 키움(시뮬레이션: 먼 24시간 화장실이 가까운 곳을 이겨 헛걸음이 큼)
+    urgent: { ko: '급해요',     scale: 400,  freeOnly: false, mustOpen: true, cats: ['toilet'], distKey: 'urgentDist' },
     rest:   { ko: '차박·쉼 세트', scale: 8000, freeOnly: true, mustOpen: false, cats: ['parking'] },
-    safe:   { ko: '안심(밤)',   scale: 1500, freeOnly: false, mustOpen: true, safetyBoost: 0.5 }
+    safe:   { ko: '안심(밤)',   scale: 1500, freeOnly: false, mustOpen: true, safetyBoost: 0.5, distKey: 'safeDist' }
   };
 
   function evaluate(it, origin, modeKey, ctx) {
@@ -431,8 +440,9 @@
     if (mode.freeOnly && (it.fee === 'paid' || it.fee === 'mixed')) drop = '유료';
     if (mode.freeOnly && it.fee === 'unknown' && ctx.strictFree) drop = '요금 모름';
     if (mode.mustOpen && open === false) drop = '지금 닫힘';
-    var s = W.dist / (1 + d / mode.scale);
-    if (it.fee === 'free') { s += W.free * (it.feeInferred ? 0.7 : 1); why.push(it.feeInferred ? '무료(추정)' : '무료'); }
+    var s = W.dist * (mode.distKey && P[mode.distKey] || 1) / (1 + d / mode.scale);
+    if (it.fee === 'free' && it._doubt) { s += W.free * 0.3; why.push('무료?(이 지역엔 드묾·확인 필요)'); }
+    else if (it.fee === 'free') { s += W.free * (it.feeInferred ? 0.7 : 1); why.push(it.feeInferred ? '무료(추정)' : '무료'); }
     else if (it.fee === 'unknown' && it.cat !== 'cctv') s -= P.unknownFeePenalty * (mode.freeOnly ? 2 : 1);
     if (open === true) { s += W.open; why.push(is24h(it.hours) ? '24시간' : '지금 열림'); }
     else if (open === false) { s -= P.closedPenalty; why.push('지금 닫힘'); }
@@ -448,8 +458,20 @@
     return { it: it, d: d, score: s, why: why, drop: drop, open: open, conf: conf, safety: sf };
   }
 
+  /** v0.2: 무료가 드문 지역에서 출처 하나뿐인 「무료」는 틀릴 확률이 큼(기저율 문제) → 확인 필요 표시.
+   *  시뮬레이션: 도쿄(실제 무료 5%)에서 OSM 오표기 4%만으로 「무료」 표시의 절반이 틀림. */
+  function markFeeDoubt(items, P) {
+    var known = {}, free = {};
+    items.forEach(function (it) { if (it.fee === 'free' || it.fee === 'paid' || it.fee === 'mixed') { known[it.cat] = (known[it.cat] || 0) + 1; if (it.fee === 'free') free[it.cat] = (free[it.cat] || 0) + 1; } });
+    items.forEach(function (it) {
+      var k = known[it.cat] || 0, share = k ? (free[it.cat] || 0) / k : 1;
+      it._doubt = it.fee === 'free' && !it.feeInferred && it.srcs.length < 2 && k >= (P.doubtMinKnown || 8) && share < (P.doubtShare || 0.2);
+    });
+  }
+
   function rank(items, origin, modeKey, ctx) {
     ctx = ctx || {};
+    markFeeDoubt(items, ctx.params || PARAMS);
     var cats = ctx.cats; // 사용자가 고른 분류
     var ev = items.filter(function (it) { return it.cat !== 'cctv' && (!cats || cats.indexOf(it.cat) >= 0); })
       .map(function (it) { return evaluate(it, origin, modeKey, ctx); });
@@ -460,6 +482,7 @@
   /** 차박·쉼 세트: 무료(또는 요금 모름) 주차 + 가까운 화장실 + 편의점 */
   function restCombos(items, origin, ctx) {
     ctx = ctx || {}; var P = ctx.params || PARAMS, now = ctx.now || new Date();
+    markFeeDoubt(items, P);
     var tIdx = buildIndex(items, 'toilet'), sIdx = buildIndex(items.filter(function (i) { return i.cat === 'convenience' || i.cat === 'mart'; }));
     var wIdx = buildIndex(items, 'water');
     var out = [];
@@ -475,10 +498,10 @@
       var water = nearby(wIdx, p, P.comboToiletRadius)[0];
       var sf = safety(p, ctx.cctvIndex, P);
       var d = haversine(origin, p);
-      var s = 1 / (1 + d / 8000) + (p.fee === 'free' ? 0.5 : 0) + (1 - t.d / P.comboToiletRadius) * 0.4 +
+      var s = 1 / (1 + d / 8000) + (p.fee === 'free' ? (p._doubt ? 0.15 : 0.5) : 0) + (1 - t.d / P.comboToiletRadius) * 0.4 +
         (tOpen === true ? 0.3 : tOpen === false ? -0.4 : 0) + (store ? 0.25 * (1 - store.d / P.comboStoreRadius) : 0) +
         (water ? 0.1 : 0) + 0.2 * sf.score + (p.owner === 'gov' || p.owner === 'public' ? 0.15 : 0);
-      var why = [p.fee === 'free' ? '무료 주차' : '주차 요금 모름', '화장실 ' + fmtDist(t.d) + (tOpen === true ? '(열림)' : tOpen === false ? '(닫힘)' : '')];
+      var why = [p.fee === 'free' ? (p._doubt ? '무료?(확인 필요)' : '무료 주차') : '주차 요금 모름', '화장실 ' + fmtDist(t.d) + (tOpen === true ? '(열림)' : tOpen === false ? '(닫힘)' : '')];
       if (store) why.push((store.it.cat === 'mart' ? '마트 ' : '편의점 ') + fmtDist(store.d));
       if (water) why.push('식수 ' + fmtDist(water.d));
       if (sf.cams) why.push('CCTV ' + sf.cams + '대');
@@ -495,6 +518,12 @@
     if (moved > last.radius * 0.5) return true;          // 범위 절반 이상 벗어남
     return moved >= params.requeryDistance && sec >= params.requeryMinSec;
   }
+  /** v0.2: 차로 달릴 땐 넓게 한 번에 받아 조회 횟수를 줄임(주행 시뮬레이션: 100km당 95회 → 목표 70회 이하) */
+  function radiusForSpeed(kmh, params) {
+    params = params || PARAMS;
+    var steps = params.radiusSteps;
+    return kmh != null && kmh >= params.driveSpeedKmh ? steps[Math.min(steps.length - 1, 1 + params.driveRadiusStep)] : steps[1];
+  }
   function nextRadius(currentRadius, foundUseful, params) {
     params = params || PARAMS;
     if (foundUseful >= params.minResults) return null;
@@ -504,6 +533,7 @@
 
   var OVERPASS_ENDPOINTS = [
     'https://overpass-api.de/api/interpreter',
+    'https://overpass.kumi.systems/api/interpreter',
     'https://overpass.private.coffee/api/interpreter',
     'https://maps.mail.ru/osm/tools/overpass/api/interpreter'
   ];
@@ -545,13 +575,40 @@
     return attempt(0);
   }
 
+  /** v0.2: 겹쳐 묻기 — 첫 서버가 hedgeMs 안에 답이 없으면 다음 서버에도 묻고, 먼저 온 올바른 답을 씀.
+   *  (실제 확인: 서버를 하나씩 45초씩 기다리면 1분 넘게 「찾는 중」) */
+  function fetchHedged(endpoints, body, fetcher, opts) {
+    opts = opts || {};
+    var hedge = opts.hedgeMs || 12000, timeout = opts.timeout || 45000, start = opts.startIndex || 0, tries = [];
+    return new Promise(function (resolve, reject) {
+      var next = 0, pending = 0, done = false, timer = null;
+      function launch() {
+        if (done || next >= endpoints.length) return;
+        var url = endpoints[(start + next) % endpoints.length]; next++; pending++;
+        clearTimeout(timer); timer = setTimeout(launch, hedge);
+        fetcher(url, body, timeout).then(function (r) {
+          tries.push({ url: url, status: r.status });
+          if (!done && r.status === 200 && r.json && r.json.elements) { done = true; clearTimeout(timer); resolve({ json: r.json, url: url, tries: tries }); }
+          else fail();
+        }, function (e) { tries.push({ url: url, status: 'error:' + (e && e.message || e) }); fail(); });
+      }
+      function fail() {
+        pending--; if (done) return;
+        if (next < endpoints.length) launch();
+        else if (pending === 0) { done = true; clearTimeout(timer); reject({ error: 'all_failed', tries: tries }); }
+      }
+      launch();
+    });
+  }
+
   var api = {
+    fetchHedged: fetchHedged,
     CATS: CATS, FEE_KO: FEE_KO, OWNER_KO: OWNER_KO, ACCESS_KO: ACCESS_KO, PARAMS: PARAMS, PARAMS_V01: PARAMS_V01, cloneParams: cloneParams, MODES: MODES,
     haversine: haversine, fmtDist: fmtDist, inKorea: inKorea, isOpenAt: isOpenAt, is24h: is24h,
     nameSim: nameSim, normName: normName, makeItem: makeItem, classifyOsm: classifyOsm,
     parseCsv: parseCsv, detectKrKind: detectKrKind, fromKrRow: fromKrRow, importKrCsv: importKrCsv,
     dedupe: dedupe, confidence: confidence, buildIndex: buildIndex, nearby: nearby, safety: safety,
-    evaluate: evaluate, rank: rank, restCombos: restCombos, shouldRequery: shouldRequery, nextRadius: nextRadius,
+    evaluate: evaluate, rank: rank, restCombos: restCombos, shouldRequery: shouldRequery, nextRadius: nextRadius, radiusForSpeed: radiusForSpeed, markFeeDoubt: markFeeDoubt,
     OVERPASS_ENDPOINTS: OVERPASS_ENDPOINTS, buildOverpassQuery: buildOverpassQuery, fetchWithFallback: fetchWithFallback,
     version: '0.2'
   };

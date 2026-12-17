@@ -77,10 +77,30 @@
   }
   function cacheKey(p, R, cats) { return p.lat.toFixed(3) + ',' + p.lon.toFixed(3) + ',' + R + ',' + cats.slice().sort().join('+'); }
 
+  // 지역 묶음(미리 받아 둔 자료): 공용 서버가 모두 멈춰도 동작(2026-12-17 실제로 3곳 동시 장애 확인)
+  var bundleIdx = fetch('bundles/index.json').then(function (r) { return r.ok ? r.json() : []; }).catch(function () { return []; });
+  var bundleCache = {};
+  function bundleFor(p, R) {
+    return bundleIdx.then(function (list) {
+      var b = list.filter(function (x) { return FS.haversine(p, x) + R <= x.radius * 1.05; })[0];
+      if (!b) return null;
+      return bundleCache[b.name] || (bundleCache[b.name] = fetch('bundles/' + encodeURIComponent(b.name) + '.json').then(function (r) { return r.json(); }));
+    });
+  }
+  function wait(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+
   function loadArea(p, R, cats) {
+    return bundleFor(p, R).then(function (b) {
+      if (b) return { els: b.elements.filter(function (e) { return FS.haversine(p, e) <= R; }), offline: false, bundle: b.name + ' (' + b.date + ')' };
+      return loadLive(p, R, cats);
+    });
+  }
+  function loadLive(p, R, cats) {
     var q = FS.buildOverpassQuery(p, R, cats.concat(['cctv']));
     var key = cacheKey(p, R, cats);
-    return FS.fetchWithFallback(FS.OVERPASS_ENDPOINTS, q, fetcher, { timeout: 45000, startIndex: st.endpointStart })
+    var opts = { timeout: 45000, hedgeMs: 12000, startIndex: st.endpointStart };
+    return FS.fetchHedged(FS.OVERPASS_ENDPOINTS, q, fetcher, opts)
+      .catch(function () { $('#summary').textContent = '지도 서버가 바빠 8초 뒤 한 번 더 시도합니다…'; return wait(8000).then(function () { return FS.fetchHedged(FS.OVERPASS_ENDPOINTS, q, fetcher, opts); }); })
       .then(function (r) {
         st.endpointStart = FS.OVERPASS_ENDPOINTS.indexOf(r.url); // 잘 되던 서버부터
         idb('cache', 'readwrite', function (os) { os.put({ t: Date.now(), els: r.json.elements }, key); });
@@ -111,13 +131,14 @@
         all.forEach(function (it) { it.reports = (it.mergedIds || [it.id]).reduce(function (a, id) { return a.concat(st.reports[id] || []); }, []); });
         var nextR = FS.nextRadius(radius, useful(all, p), FS.PARAMS);
         if (nextR && expansions < 2 && !res[0].offline) { expansions++; $('#summary').textContent = '조금 더 넓게 찾는 중… (' + FS.fmtDist(nextR) + ')'; return step(nextR); }
-        return { all: all, radius: radius, offline: res[0].offline, age: res[0].age };
+        return { all: all, radius: radius, offline: res[0].offline, age: res[0].age, bundle: res[0].bundle };
       });
     }
     step(R).then(function (r) {
       st.items = r.all; st.cctvIdx = FS.buildIndex(r.all, 'cctv');
       st.lastQuery = { pos: p, radius: r.radius, t: Date.now(), cats: cats };
       $('#btnHere').hidden = true;
+      if (r.bundle) toast('미리 받아 둔 지역 자료 사용: ' + r.bundle, 3000);
       if (r.offline) toast('인터넷이 안 돼서 ' + Math.round(r.age / 60000) + '분 전 저장 자료를 보여 줍니다', 4000);
       render(true);
     }).catch(function () {
@@ -136,7 +157,12 @@
     var cls = it.fee === 'free' ? 'free' : (it.fee === 'paid' || it.fee === 'mixed') ? 'paid' : '';
     return '<span class="tag ' + cls + '">' + FS.FEE_KO[it.fee] + (it.feeInferred && it.fee === 'free' ? '?' : '') + '</span>';
   }
-  function title(it) { return it.name || (FS.CATS[it.cat].ko + (it.sub ? ' · ' + it.sub : '')); }
+  var SUB_KO = { underground: '지하', 'multi-storey': '주차빌딩', surface: '평면', street_side: '길가', lane: '노상', rooftop: '옥상',
+    camp_site: '야영장', caravan_site: '오토캠핑장', hostel: '호스텔', hotel: '호텔', motel: '모텔', guest_house: '게스트하우스',
+    alpine_hut: '산장', wilderness_hut: '무인 대피소', shelter: '쉼터·정자', apartment: '숙소', supermarket: '슈퍼마켓', department_store: '백화점',
+    wholesale: '창고형 마트', mall: '쇼핑몰', restaurant: '식당', fast_food: '패스트푸드', cafe: '카페', food_court: '푸드코트' };
+  function subKo(s) { return SUB_KO[s] || s; }
+  function title(it) { return it.name || (FS.CATS[it.cat].ko + (it.sub ? ' · ' + subKo(it.sub) : '')); }
 
   function render(fit) {
     layer.clearLayers(); cctvLayer.clearLayers();
@@ -156,7 +182,7 @@
       var it = e.it, c = FS.CATS[it.cat];
       L.marker([it.lat, it.lon], { icon: pinIcon(it, i > 15), title: title(it) }).on('click', function () { showDetail(e); }).addTo(layer);
       return '<li data-i="' + i + '"><div class="badge" style="background:' + c.color + '">' + c.icon + '</div><div class="li-main"><div class="li-name">' + esc(title(it)) + '</div>' +
-        '<div class="li-why">' + feeTag(it) + e.why.filter(function (w) { return !/^무료/.test(w); }).map(function (w) { return '<span class="tag' + (/닫힘|엇갈림/.test(w) ? ' warn' : '') + '">' + esc(w) + '</span>'; }).join('') + '</div></div>' +
+        '<div class="li-why">' + feeTag(it) + e.why.filter(function (w) { return !/^무료|요금 모름/.test(w); }).map(function (w) { return '<span class="tag' + (/닫힘|엇갈림/.test(w) ? ' warn' : '') + '">' + esc(w) + '</span>'; }).join('') + '</div></div>' +
         '<div class="li-dist">' + FS.fmtDist(e.d) + '</div></li>';
     }).join('');
     $('#list').innerHTML = html || '<li><div class="li-main"><div class="li-name">조건에 맞는 곳이 없습니다</div><div class="li-why">분류를 더 고르거나 「무료만」을 끄거나 지도를 옮겨 다시 찾아 보세요.</div></div></li>';
@@ -178,7 +204,7 @@
         '<a target="_blank" rel="noopener" href="https://map.naver.com/p/directions/-/' + it.lon + ',' + it.lat + ',' + nm + ',,/-/car">네이버 길찾기</a>'
       : '';
     links += '<a target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&destination=' + it.lat + ',' + it.lon + '">구글 길찾기</a>';
-    var kv = [['분류', c.ko + (it.sub ? ' (' + it.sub + ')' : '')], ['요금', FS.FEE_KO[it.fee] + (it.feeInferred ? ' (추정)' : '') + (it.feeText ? ' · ' + it.feeText : '')],
+    var kv = [['분류', c.ko + (it.sub ? ' (' + subKo(it.sub) + ')' : '')], ['요금', FS.FEE_KO[it.fee] + (it.feeInferred ? ' (추정)' : '') + (it.feeText ? ' · ' + it.feeText : '')],
       ['운영', FS.OWNER_KO[it.owner] || '모름'], ['출입', FS.ACCESS_KO[it.access] || '모름'], ['시간', it.hours || '모름'],
       ['휠체어', it.wheelchair === 'yes' ? '가능' : it.wheelchair === 'no' ? '불가' : it.wheelchair || '모름'],
       ['안심', e.safety && e.safety.cams ? '반경 ' + FS.PARAMS.cctvSafetyRadius + 'm 안 CCTV ' + e.safety.cams + '대' : '근처 CCTV 정보 없음'],
@@ -190,7 +216,7 @@
     var flags = []; ['diaper:기저귀 교환대', 'shower:샤워', 'water:식수', 'power:전기', 'toilets:화장실', 'unisex:남녀공용'].forEach(function (x) { var p = x.split(':'); if (it.extra[p[0]]) flags.push(p[1]); });
     if (flags.length) kv.push(['편의', flags.join(', ')]);
     var combo = e.toilet ? '<p class="combo">🚻 화장실 ' + FS.fmtDist(e.toilet.d) + ' · ' + esc(title(e.toilet.it)) + (e.store ? '<br>🏪 ' + FS.CATS[e.store.it.cat].ko + ' ' + FS.fmtDist(e.store.d) + ' · ' + esc(title(e.store.it)) : '') + '</p>' : '';
-    $('#detailBody').innerHTML = '<h3>' + esc(title(it)) + '</h3><div>' + feeTag(it) + e.why.map(function (w) { return '<span class="tag">' + esc(w) + '</span>'; }).join('') + '</div>' + combo +
+    $('#detailBody').innerHTML = '<h3>' + esc(title(it)) + '</h3><div>' + feeTag(it) + e.why.filter(function (w) { return !/요금 모름/.test(w); }).map(function (w) { return '<span class="tag">' + esc(w) + '</span>'; }).join('') + '</div>' + combo +
       '<div class="go">' + links + '</div><dl class="kv">' + kv.map(function (r) { return '<dt>' + r[0] + '</dt><dd style="margin:0">' + (r[0] === '전화' ? r[1] : esc(r[1])) + '</dd>'; }).join('') + '</dl>' +
       '<h4>직접 가 보니 어땠나요?</h4><div class="rep">' +
       [['ok', '맞아요 👍'], ['paid', '유료였어요'], ['closed', '닫혀 있어요'], ['gone', '없어졌어요'], ['dirty', '이용 불편']].map(function (b) { return '<button data-r="' + b[0] + '">' + b[1] + '</button>'; }).join('') +
@@ -219,7 +245,8 @@
       var p = { lat: g.coords.latitude, lon: g.coords.longitude }; setMe(p); map.setView([p.lat, p.lon], 15); search(p);
       if (watchId == null) watchId = navigator.geolocation.watchPosition(function (w) {
         var cur = { pos: { lat: w.coords.latitude, lon: w.coords.longitude }, t: Date.now() }; setMe(cur.pos);
-        if (st.follow && FS.shouldRequery(st.lastQuery, cur, FS.PARAMS)) search(cur.pos);
+        var kmh = w.coords.speed != null ? w.coords.speed * 3.6 : null;
+        if (st.follow && FS.shouldRequery(st.lastQuery, cur, FS.PARAMS)) search(cur.pos, { radius: FS.radiusForSpeed(kmh, FS.PARAMS) });
       }, null, { enableHighAccuracy: false, maximumAge: 30000 });
       st.follow = true;
     }, function () { toast('위치 권한이 없어 지도 가운데로 찾습니다'); search(centerPos()); }, { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 });
