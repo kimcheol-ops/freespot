@@ -1,0 +1,560 @@
+/* 쉼표지도(FreeSpot) 공통 로직 — 앱과 시뮬레이션이 같은 파일을 씁니다.
+ * 화면·네트워크와 떨어진 순수 함수만 둡니다(시험하기 쉽게).
+ * 버전: logic v0.1 (설계값)
+ */
+(function (root) {
+  'use strict';
+
+  // ───────────────────────── 분류 ─────────────────────────
+  var CATS = {
+    parking:     { ko: '주차장',   icon: 'P',  color: '#2563eb' },
+    toilet:      { ko: '화장실',   icon: 'WC', color: '#059669' },
+    lodging:     { ko: '숙박·쉼터', icon: '숙', color: '#7c3aed' },
+    water:       { ko: '식수',     icon: '水', color: '#0ea5e9' },
+    convenience: { ko: '편의점',   icon: '편', color: '#0891b2' },
+    mart:        { ko: '대형마트', icon: '마', color: '#be123c' },
+    food:        { ko: '음식',     icon: '식', color: '#ea580c' },
+    cctv:        { ko: 'CCTV',     icon: '◉',  color: '#475569' }
+  };
+
+  var FEE_KO = { free: '무료', paid: '유료', mixed: '일부 유료', unknown: '요금 모름', na: '' };
+  var OWNER_KO = { gov: '관공서', public: '공용', building: '건물', private: '개인·민간', unknown: '' };
+  var ACCESS_KO = { public: '누구나', customers: '이용객만', private: '출입 제한', unknown: '' };
+
+  // 처음 설계값(v0.1). 시뮬레이션 보정 결과는 아래 PARAMS 에 덮어씀(docs/04_테스트_보고서.md).
+  var PARAMS_V01 = {
+    dedupRadius: { parking: 60, toilet: 25, lodging: 60, water: 15, convenience: 30, mart: 80, food: 25, cctv: 8 },
+    nameSimThreshold: 0.6,
+    nearRatio: 0.35,
+    radiusSteps: [800, 2000, 5000, 15000],
+    minResults: 5,
+    requeryDistance: 300,
+    requeryMinSec: 60,
+    cctvSafetyRadius: 120,
+    comboToiletRadius: 300,
+    comboStoreRadius: 1000,
+    weights: { dist: 1.0, free: 0.35, open: 0.3, conf: 0.2, pub: 0.15, safety: 0.1 },
+    unknownFeePenalty: 0.15,
+    closedPenalty: 0.9
+  };
+  function cloneParams(p) { return JSON.parse(JSON.stringify(p)); }
+  var PARAMS = cloneParams(PARAMS_V01);
+  /*@TUNED@*/
+
+  // ───────────────────────── 기본 계산 ─────────────────────────
+  function toRad(d) { return d * Math.PI / 180; }
+  function haversine(a, b) { // m
+    var R = 6371000;
+    var dLat = toRad(b.lat - a.lat), dLon = toRad(b.lon - a.lon);
+    var s = Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+      Math.cos(toRad(a.lat)) * Math.cos(toRad(b.lat)) * Math.sin(dLon / 2) * Math.sin(dLon / 2);
+    return 2 * R * Math.asin(Math.min(1, Math.sqrt(s)));
+  }
+  function fmtDist(m) { return m < 1000 ? Math.round(m) + 'm' : (m / 1000).toFixed(m < 10000 ? 1 : 0) + 'km'; }
+  function inKorea(p) { return p.lat > 33 && p.lat < 38.9 && p.lon > 124.5 && p.lon < 131.9; }
+
+  // ───────────────────────── 영업시간 ─────────────────────────
+  var DAYS = ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'];
+  function hm(s) { var p = s.split(':'); return (+p[0]) * 60 + (+p[1] || 0); }
+  function dayInRange(spec, d) { // spec "Mo-Fr" / "Sa" / "Mo,We"
+    return spec.split(',').some(function (part) {
+      var r = part.trim().split('-');
+      var a = DAYS.indexOf(r[0]), b = DAYS.indexOf(r[1] || r[0]);
+      if (a < 0 || b < 0) return false;
+      return a <= b ? (d >= a && d <= b) : (d >= a || d <= b);
+    });
+  }
+  /** 열림 여부: true/false, 해석 못 하면 null */
+  function isOpenAt(hours, date) {
+    if (!hours) return null;
+    var h = String(hours).trim();
+    if (/^24\/7$|^24시간$|^상시$|^연중무휴\s*24/.test(h)) return true;
+    var day = date.getDay(), min = date.getHours() * 60 + date.getMinutes();
+    var prevDay = (day + 6) % 7;
+    var rules = h.split(';').map(function (x) { return x.trim(); }).filter(Boolean);
+    var matched = null, any = false;
+    for (var i = 0; i < rules.length; i++) {
+      var r = rules[i];
+      if (/^PH\b/.test(r)) continue; // 공휴일 규칙은 무시
+      var m = r.match(/^((?:(?:Mo|Tu|We|Th|Fr|Sa|Su)(?:-(?:Mo|Tu|We|Th|Fr|Sa|Su))?,?)+)?\s*(.*)$/);
+      if (!m) continue;
+      var daySpec = m[1] ? m[1].replace(/,$/, '') : 'Mo-Su';
+      var times = m[2].trim();
+      if (times === 'off' || times === 'closed') {
+        if (dayInRange(daySpec, day)) { matched = false; any = true; }
+        continue;
+      }
+      var ranges = times.split(',');
+      var okRange = ranges.every(function (t) { return /^\d{1,2}:\d{2}-\d{1,2}:\d{2}\+?$/.test(t.trim()); });
+      if (!okRange) continue;
+      any = true;
+      ranges.forEach(function (t) {
+        var p = t.trim().replace('+', '').split('-');
+        var s = hm(p[0]), e = hm(p[1]);
+        if (e <= s) { // 자정 넘김(예: 22:00-06:00, 00:00-24:00 포함)
+          if (e === s || (s === 0 && e === 0)) { if (dayInRange(daySpec, day)) matched = true; return; }
+          if (dayInRange(daySpec, day) && min >= s) matched = true;
+          if (dayInRange(daySpec, prevDay) && min < e) matched = true;
+        } else if (dayInRange(daySpec, day) && min >= s && min < e) matched = true;
+      });
+      if (matched === null && any) matched = matched || false;
+    }
+    if (!any) return null;
+    return !!matched;
+  }
+  function is24h(hours) {
+    return !!hours && /^(24\/7|24시간|상시|Mo-Su 00:00-24:00|00:00-24:00)$/.test(String(hours).trim());
+  }
+
+  // ───────────────────────── 이름 비교 ─────────────────────────
+  function normName(s) {
+    return String(s || '').toLowerCase()
+      .replace(/\(.*?\)|\[.*?\]/g, '')
+      .replace(/공영|노외|노상|부설|주차장|공중|개방|화장실|toilets?|parking|무료|유료|제\d+|\d+호?/g, '')
+      .replace(/[\s·\-_.,]/g, '');
+  }
+  function bigrams(s) { var o = []; for (var i = 0; i < s.length - 1; i++) o.push(s.substr(i, 2)); return o; }
+  function nameSim(a, b) {
+    var x = normName(a), y = normName(b);
+    if (!x || !y) return 0.5; // 이름 없는 쪽이 있으면 중립
+    if (x === y) return 1;
+    if (x.indexOf(y) >= 0 || y.indexOf(x) >= 0) return 0.85;
+    var A = bigrams(x), B = bigrams(y);
+    if (!A.length || !B.length) return 0;
+    var hit = 0, used = {};
+    A.forEach(function (g) { for (var j = 0; j < B.length; j++) if (!used[j] && B[j] === g) { used[j] = 1; hit++; break; } });
+    return 2 * hit / (A.length + B.length);
+  }
+
+  // ───────────────────────── 공통 항목 만들기 ─────────────────────────
+  var GOV_RE = /시청|구청|군청|도청|청사|주민센터|행정복지센터|읍사무소|면사무소|동사무소|보건소|경찰서|소방서|우체국|도서관|체육관|문화회관|city ?hall|town ?hall/i;
+  var PUBLIC_RE = /공영|공원|휴게소|해수욕장|체육공원|생태공원|둔치|광장|관광지|등산로|공용|public/i;
+
+  function makeItem(o) {
+    return {
+      id: o.id, src: o.src || 'osm', srcs: [o.src || 'osm'], cat: o.cat, sub: o.sub || '',
+      name: o.name || '', lat: +o.lat, lon: +o.lon,
+      fee: o.fee || 'unknown', feeInferred: !!o.feeInferred, feeText: o.feeText || '',
+      access: o.access || 'unknown', owner: o.owner || 'unknown',
+      hours: o.hours || '', wheelchair: o.wheelchair || '', capacity: o.capacity || null,
+      extra: o.extra || {}, updated: o.updated || null, conflict: false, reports: []
+    };
+  }
+
+  function ownerFromName(name, fallback) {
+    if (GOV_RE.test(name || '')) return 'gov';
+    if (PUBLIC_RE.test(name || '')) return 'public';
+    return fallback || 'unknown';
+  }
+
+  /** OpenStreetMap(Overpass) 요소 → 공통 항목 */
+  function classifyOsm(el) {
+    var t = el.tags || {};
+    var lat = el.lat != null ? el.lat : (el.center && el.center.lat);
+    var lon = el.lon != null ? el.lon : (el.center && el.center.lon);
+    if (lat == null || lon == null) return null;
+    var cat = null, sub = '';
+    if (t.amenity === 'parking') { cat = 'parking'; sub = t.parking || ''; }
+    else if (t.amenity === 'toilets') cat = 'toilet';
+    else if (t.man_made === 'surveillance' || t.highway === 'speed_camera') { cat = 'cctv'; sub = t['surveillance:type'] || t.surveillance || ''; }
+    else if (/^(camp_site|caravan_site|hostel|hotel|motel|guest_house|alpine_hut|wilderness_hut|apartment)$/.test(t.tourism || '')) { cat = 'lodging'; sub = t.tourism; }
+    else if (t.amenity === 'shelter' && t.shelter_type !== 'public_transport') { cat = 'lodging'; sub = 'shelter'; }
+    else if (t.amenity === 'drinking_water' || t.amenity === 'water_point') cat = 'water';
+    else if (t.shop === 'convenience') cat = 'convenience';
+    else if (/^(supermarket|department_store|wholesale|mall)$/.test(t.shop || '')) { cat = 'mart'; sub = t.shop; }
+    else if (/^(restaurant|fast_food|cafe|food_court)$/.test(t.amenity || '')) { cat = 'food'; sub = t.amenity; }
+    if (!cat) return null;
+    if (cat === 'parking' && (t.parking === 'garage_boxes' || t.access === 'no')) { /* 개인 차고는 비공개로 */ }
+
+    var name = t['name:ko'] || t.name || t['name:en'] || '';
+    // 요금
+    var fee = 'unknown', inferred = false, feeTxt = t.fee || t.charge || '';
+    var f = String(t.fee || '').toLowerCase();
+    if (f === 'no' || f === 'free') fee = 'free';
+    else if (f === 'yes') fee = 'paid';
+    else if (f && f !== 'unknown') fee = 'mixed';
+    else if (t.charge) fee = 'paid';
+    if (/^(food|convenience|mart|cctv)$/.test(cat)) fee = 'na';
+    if (fee === 'unknown' && cat === 'lodging' && /^(shelter|wilderness_hut)$/.test(sub)) { fee = 'free'; inferred = true; }
+    if (fee === 'unknown' && cat === 'water') { fee = 'free'; inferred = true; }
+    // 출입
+    var a = String(t.access || '').toLowerCase(), access = 'unknown';
+    if (a === 'yes' || a === 'permissive' || a === 'public') access = 'public';
+    else if (a === 'customers' || a === 'destination' || a === 'delivery') access = 'customers';
+    else if (a === 'private' || a === 'no' || a === 'residents' || a === 'permit') access = 'private';
+    // 운영 주체
+    var ot = String(t['operator:type'] || '').toLowerCase(), owner = 'unknown';
+    if (/government|public|municipal|community/.test(ot)) owner = ot === 'government' ? 'gov' : 'public';
+    else if (/private|business/.test(ot)) owner = 'private';
+    if (owner === 'unknown' && cat === 'parking' && /multi-storey|underground|rooftop/.test(t.parking || '')) owner = 'building';
+    if (owner === 'unknown' && cat === 'toilet' && /indoor|building/.test(t.location || '')) owner = 'building';
+    owner = owner === 'unknown' ? ownerFromName(name + ' ' + (t.operator || ''), 'unknown') : owner;
+
+    var extra = {};
+    if (t.changing_table === 'yes' || t.diaper === 'yes') extra.diaper = true;
+    if (t.unisex === 'yes') extra.unisex = true;
+    if (t['toilets:disposal']) extra.disposal = t['toilets:disposal'];
+    if (t.supervised === 'yes') extra.supervised = true;
+    if (t.toilets === 'yes') extra.toilets = true;
+    if (t.drinking_water === 'yes') extra.water = true;
+    if (t.shower === 'yes' || t.showers === 'yes') extra.shower = true;
+    if (t.power_supply === 'yes') extra.power = true;
+    if (t.operator) extra.operator = t.operator;
+    if (t.phone || t['contact:phone']) extra.phone = t.phone || t['contact:phone'];
+    if (t.website || t['contact:website']) extra.web = t.website || t['contact:website'];
+    if (t.maxstay) extra.maxstay = t.maxstay;
+    if (cat === 'cctv') extra.cams = +(t['camera:count'] || 1) || 1;
+
+    return makeItem({
+      id: 'osm:' + el.type + '/' + el.id, src: 'osm', cat: cat, sub: sub, name: name, lat: lat, lon: lon,
+      fee: fee, feeInferred: inferred, feeText: feeTxt, access: access, owner: owner,
+      hours: t.opening_hours || '', wheelchair: t.wheelchair || '', capacity: t.capacity ? +t.capacity : null,
+      extra: extra, updated: el.timestamp || null
+    });
+  }
+
+  // ───────────────────────── 한국 공공데이터(CSV) ─────────────────────────
+  function pick(row, keys) { // 머리글 이름이 조금 달라도 찾기
+    var ks = Object.keys(row);
+    for (var i = 0; i < keys.length; i++) {
+      for (var j = 0; j < ks.length; j++) if (ks[j].replace(/\s/g, '').indexOf(keys[i]) >= 0) {
+        var v = row[ks[j]]; if (v != null && String(v).trim() !== '') return String(v).trim();
+      }
+    }
+    return '';
+  }
+  function timeHHMM(s) {
+    s = String(s || '').replace(/[^0-9:]/g, '');
+    if (!s) return '';
+    if (s.indexOf(':') < 0) s = s.padStart(4, '0').replace(/(\d\d)(\d\d)$/, '$1:$2');
+    var p = s.split(':'); return String(+p[0]).padStart(2, '0') + ':' + (p[1] || '00').padStart(2, '0');
+  }
+  function krHours(start, end, daySpec) {
+    var s = timeHHMM(start), e = timeHHMM(end);
+    if (!s || !e) return '';
+    if ((s === '00:00' && (e === '00:00' || e === '23:59' || e === '24:00'))) return daySpec === 'Mo-Su' ? '24/7' : daySpec + ' 00:00-24:00';
+    if (e === '24:00') e = '24:00';
+    return daySpec + ' ' + s + '-' + e;
+  }
+  /** 데이터 종류를 머리글로 알아냄 */
+  function detectKrKind(headers) {
+    var h = headers.join('|');
+    if (/화장실명/.test(h)) return 'toilet';
+    if (/주차장명/.test(h)) return 'parking';
+    if (/카메라대수|설치목적/.test(h)) return 'cctv';
+    if (/야영장|캠핑장|휴양림/.test(h)) return 'lodging';
+    if (/(쉼터명|무더위쉼터|대피소명)/.test(h)) return 'lodging';
+    return null;
+  }
+  function fromKrRow(kind, row, idx) {
+    var lat = parseFloat(pick(row, ['WGS84위도', '위도', 'lat', 'LAT', 'y좌표']));
+    var lon = parseFloat(pick(row, ['WGS84경도', '경도', 'lon', 'LON', 'lng', 'x좌표']));
+    if (!(lat > -90 && lat < 90 && lon > -180 && lon < 180) || (!lat && !lon)) return null;
+    if (lat > 100 && lon < 90) { var t = lat; lat = lon; lon = t; } // 위·경도 뒤바뀐 행
+    var agency = pick(row, ['관리기관명', '관리기관', '운영기관']);
+    var addr = pick(row, ['소재지도로명주소', '도로명주소', '소재지지번주소', '지번주소', '주소']);
+    var upd = pick(row, ['데이터기준일자', '기준일자']);
+    if (kind === 'toilet') {
+      var gubun = pick(row, ['구분']);
+      var name = pick(row, ['화장실명']);
+      var hours = pick(row, ['개방시간상세', '개방시간']);
+      if (/24|상시/.test(hours) && !/~|-\s*\d/.test(hours.replace(/24시간/, ''))) hours = '24/7';
+      var dis = (+pick(row, ['남성용-장애인용대변기수', '장애인용대변기수']) || 0) + (+pick(row, ['여성용-장애인용대변기수']) || 0);
+      var owner = /개방/.test(gubun) ? 'building' : ownerFromName(name + agency, 'public');
+      if (/시청|구청|군청|주민센터|행정복지/.test(name)) owner = 'gov';
+      return makeItem({ id: 'kr:toilet/' + idx + ':' + lat.toFixed(5) + lon.toFixed(5), src: 'kr_public', cat: 'toilet', sub: gubun, name: name,
+        lat: lat, lon: lon, fee: 'free', feeInferred: true, access: 'public', owner: owner, hours: hours,
+        wheelchair: dis > 0 ? 'yes' : '', extra: { addr: addr, operator: agency, diaper: /있음|Y/.test(pick(row, ['기저귀교환대유무'])), cctv: /있음|Y/.test(pick(row, ['화장실입구CCTV설치유무', 'CCTV'])) }, updated: upd });
+    }
+    if (kind === 'parking') {
+      var nm = pick(row, ['주차장명']);
+      var g = pick(row, ['주차장구분']), ty = pick(row, ['주차장유형']);
+      var feeInfo = pick(row, ['요금정보']);
+      var fee = /무료/.test(feeInfo) ? 'free' : /혼합/.test(feeInfo) ? 'mixed' : /유료/.test(feeInfo) ? 'paid' : 'unknown';
+      var own = /공영/.test(g) ? 'public' : /부설/.test(ty) ? 'building' : /민영/.test(g) ? 'private' : 'unknown';
+      if (own === 'public' && GOV_RE.test(nm + agency)) own = 'gov';
+      var wd = krHours(pick(row, ['평일운영시작시각']), pick(row, ['평일운영종료시각']), 'Mo-Fr');
+      var sa = krHours(pick(row, ['토요일운영시작시각']), pick(row, ['토요일운영종료시각']), 'Sa');
+      var su = krHours(pick(row, ['공휴일운영시작시각']), pick(row, ['공휴일운영종료시각']), 'Su');
+      var hours = [wd, sa, su].filter(Boolean).join('; ');
+      if (wd && sa && su && /00:00-24:00/.test(wd + sa + su) && (wd + sa + su).match(/00:00-24:00/g).length === 3) hours = '24/7';
+      return makeItem({ id: 'kr:parking/' + idx + ':' + lat.toFixed(5) + lon.toFixed(5), src: 'kr_public', cat: 'parking', sub: ty, name: nm,
+        lat: lat, lon: lon, fee: fee, feeText: [feeInfo, pick(row, ['주차기본요금']) ? '기본 ' + pick(row, ['주차기본요금']) + '원' : ''].filter(Boolean).join(' · '),
+        access: /부설/.test(ty) ? 'customers' : 'public', owner: own, hours: hours, capacity: +pick(row, ['주차구획수']) || null,
+        extra: { addr: addr, operator: agency, phone: pick(row, ['전화번호']) }, updated: upd });
+    }
+    if (kind === 'cctv') {
+      return makeItem({ id: 'kr:cctv/' + idx + ':' + lat.toFixed(5) + lon.toFixed(5), src: 'kr_public', cat: 'cctv', sub: pick(row, ['설치목적구분']),
+        name: pick(row, ['설치목적구분']) + ' CCTV', lat: lat, lon: lon, fee: 'na', access: 'public', owner: 'gov',
+        extra: { cams: +pick(row, ['카메라대수']) || 1, addr: addr, operator: agency }, updated: upd });
+    }
+    if (kind === 'lodging') {
+      var n2 = pick(row, ['야영장명', '캠핑장명', '휴양림명', '쉼터명', '시설명', '명칭']);
+      var feeT = pick(row, ['이용요금', '요금', '입장료']);
+      var fee2 = /무료/.test(feeT) ? 'free' : feeT ? 'paid' : 'unknown';
+      return makeItem({ id: 'kr:lodging/' + idx + ':' + lat.toFixed(5) + lon.toFixed(5), src: 'kr_public', cat: 'lodging', sub: pick(row, ['구분', '유형']) || 'camp_site', name: n2,
+        lat: lat, lon: lon, fee: fee2, feeText: feeT, access: 'public', owner: ownerFromName(n2 + agency, 'public'), extra: { addr: addr, operator: agency, phone: pick(row, ['전화번호']) }, updated: upd });
+    }
+    return null;
+  }
+
+  /** 아주 단순한 CSV 해석(따옴표·쉼표·줄바꿈 처리) */
+  function parseCsv(text) {
+    var rows = [], row = [], cur = '', q = false;
+    for (var i = 0; i < text.length; i++) {
+      var c = text[i];
+      if (q) {
+        if (c === '"') { if (text[i + 1] === '"') { cur += '"'; i++; } else q = false; }
+        else cur += c;
+      } else if (c === '"') q = true;
+      else if (c === ',') { row.push(cur); cur = ''; }
+      else if (c === '\n' || c === '\r') {
+        if (c === '\r' && text[i + 1] === '\n') i++;
+        row.push(cur); cur = ''; if (row.some(function (x) { return x !== ''; })) rows.push(row); row = [];
+      } else cur += c;
+    }
+    row.push(cur); if (row.some(function (x) { return x !== ''; })) rows.push(row);
+    if (!rows.length) return [];
+    var head = rows[0].map(function (h) { return h.replace(/^﻿/, '').trim(); });
+    return rows.slice(1).map(function (r) { var o = {}; head.forEach(function (h, k) { o[h] = r[k]; }); return o; });
+  }
+  function importKrCsv(text) {
+    var rows = parseCsv(text);
+    if (!rows.length) return { kind: null, items: [], skipped: 0 };
+    var kind = detectKrKind(Object.keys(rows[0]));
+    if (!kind) return { kind: null, items: [], skipped: rows.length };
+    var items = [], skipped = 0;
+    rows.forEach(function (r, i) { var it = fromKrRow(kind, r, i); if (it) items.push(it); else skipped++; });
+    return { kind: kind, items: items, skipped: skipped };
+  }
+
+  // ───────────────────────── 중복 합치기 ─────────────────────────
+  var FEE_RANK = { unknown: 0, na: 0, mixed: 1, paid: 2, free: 2 };
+  function mergeInto(a, b) {
+    b.srcs.forEach(function (s) { if (a.srcs.indexOf(s) < 0) a.srcs.push(s); });
+    if (!a.name && b.name) a.name = b.name;
+    if (a.fee !== b.fee && FEE_RANK[a.fee] > 0 && FEE_RANK[b.fee] > 0 && !(a.feeInferred || b.feeInferred)) a.conflict = true;
+    // 추정이 아닌 값 우선, 그다음 공공데이터 우선
+    if ((a.fee === 'unknown' && b.fee !== 'unknown') || (a.feeInferred && !b.feeInferred && b.fee !== 'unknown')) { a.fee = b.fee; a.feeInferred = b.feeInferred; a.feeText = b.feeText || a.feeText; }
+    if (a.access === 'unknown') a.access = b.access;
+    if (a.owner === 'unknown') a.owner = b.owner;
+    if (!a.hours) a.hours = b.hours;
+    if (!a.wheelchair) a.wheelchair = b.wheelchair;
+    if (!a.capacity) a.capacity = b.capacity;
+    for (var k in b.extra) if (a.extra[k] == null || a.extra[k] === '') a.extra[k] = b.extra[k];
+    a.mergedIds = (a.mergedIds || [a.id]).concat(b.mergedIds || [b.id]);
+  }
+  function dedupe(items, params) {
+    params = params || PARAMS;
+    var cell = 0.002, grid = {}, out = [];
+    // 공공데이터를 먼저 넣어 대표로 삼음
+    var sorted = items.slice().sort(function (x, y) { return (y.src === 'kr_public') - (x.src === 'kr_public'); });
+    sorted.forEach(function (it) {
+      var gx = Math.floor(it.lat / cell), gy = Math.floor(it.lon / cell);
+      var R = params.dedupRadius[it.cat] || 30, hit = null, best = 1e9;
+      for (var dx = -1; dx <= 1 && R > 0; dx++) for (var dy = -1; dy <= 1; dy++) {
+        var arr = grid[(gx + dx) + ',' + (gy + dy)]; if (!arr) continue;
+        arr.forEach(function (o) {
+          if (o.cat !== it.cat) return;
+          var d = haversine(o, it); if (d > R) return;
+          var sim = nameSim(o.name, it.name), ok;
+          if (o.srcs.indexOf(it.src) >= 0) {
+            // 같은 출처 안: 이름이 거의 같고 아주 가까울 때만(점·면 이중 등록 등)
+            var bothBlank = !normName(o.name) && !normName(it.name);
+            ok = (sim >= 0.85 && !bothBlank && d < R * 0.5) || (bothBlank && d < R * 0.2);
+          } else {
+            ok = sim >= params.nameSimThreshold || d < R * params.nearRatio;
+          }
+          if (ok && d < best) { best = d; hit = o; }
+        });
+      }
+      if (hit) mergeInto(hit, it);
+      else {
+        var c = Object.assign({}, it, { srcs: it.srcs.slice(), extra: Object.assign({}, it.extra) });
+        var key = gx + ',' + gy; (grid[key] = grid[key] || []).push(c); out.push(c);
+      }
+    });
+    return out;
+  }
+
+  // ───────────────────────── 신뢰도·안심도 ─────────────────────────
+  function confidence(it, now) {
+    var c = it.src === 'kr_public' ? 0.75 : it.src === 'user' ? 0.5 : 0.6;
+    c += Math.min(0.2, 0.1 * (it.srcs.length - 1));
+    if (it.fee !== 'unknown' && !it.feeInferred) c += 0.1;
+    if (it.hours) c += 0.05;
+    if (it.conflict) c -= 0.25;
+    if (it.updated && now) {
+      var y = (now - new Date(String(it.updated).replace(/\./g, '-')).getTime()) / 3.15e10;
+      if (y > 3) c -= 0.1; else if (y > 1.5) c -= 0.05;
+    }
+    (it.reports || []).forEach(function (r) { c += r.type === 'ok' ? 0.05 : -0.15; });
+    return Math.max(0.05, Math.min(0.99, c));
+  }
+  function buildIndex(items, cat) {
+    var g = {}, cell = 0.002;
+    items.forEach(function (it) { if (cat && it.cat !== cat) return; var k = Math.floor(it.lat / cell) + ',' + Math.floor(it.lon / cell); (g[k] = g[k] || []).push(it); });
+    return { g: g, cell: cell };
+  }
+  function nearby(index, p, R) {
+    var out = [], c = index.cell, gx = Math.floor(p.lat / c), gy = Math.floor(p.lon / c);
+    var span = Math.ceil(R / 200) + 1;
+    for (var dx = -span; dx <= span; dx++) for (var dy = -span; dy <= span; dy++) {
+      var a = index.g[(gx + dx) + ',' + (gy + dy)]; if (!a) continue;
+      a.forEach(function (o) { var d = haversine(p, o); if (d <= R) out.push({ it: o, d: d }); });
+    }
+    return out.sort(function (a, b) { return a.d - b.d; });
+  }
+  function safety(it, cctvIndex, params) {
+    if (!cctvIndex) return { cams: 0, score: 0 };
+    var cams = 0;
+    nearby(cctvIndex, it, (params || PARAMS).cctvSafetyRadius).forEach(function (n) { cams += n.it.extra.cams || 1; });
+    if (it.extra && it.extra.cctv) cams += 1;
+    return { cams: cams, score: Math.min(1, cams / 4) };
+  }
+
+  // ───────────────────────── 모드와 순위 ─────────────────────────
+  var MODES = {
+    basic:  { ko: '기본',       scale: 1500, freeOnly: false, mustOpen: false },
+    free:   { ko: '무료만',     scale: 2500, freeOnly: true,  mustOpen: false },
+    urgent: { ko: '급해요',     scale: 400,  freeOnly: false, mustOpen: true, cats: ['toilet'] },
+    rest:   { ko: '차박·쉼 세트', scale: 8000, freeOnly: true, mustOpen: false, cats: ['parking'] },
+    safe:   { ko: '안심(밤)',   scale: 1500, freeOnly: false, mustOpen: true, safetyBoost: 0.5 }
+  };
+
+  function evaluate(it, origin, modeKey, ctx) {
+    var mode = MODES[modeKey] || MODES.basic, P = ctx.params || PARAMS, W = P.weights;
+    var d = haversine(origin, it), why = [], drop = null;
+    if (it.access === 'private') drop = '출입 제한';
+    if (mode.cats && mode.cats.indexOf(it.cat) < 0) drop = '모드 밖';
+    var open = isOpenAt(it.hours, ctx.now || new Date());
+    if (mode.freeOnly && (it.fee === 'paid' || it.fee === 'mixed')) drop = '유료';
+    if (mode.freeOnly && it.fee === 'unknown' && ctx.strictFree) drop = '요금 모름';
+    if (mode.mustOpen && open === false) drop = '지금 닫힘';
+    var s = W.dist / (1 + d / mode.scale);
+    if (it.fee === 'free') { s += W.free * (it.feeInferred ? 0.7 : 1); why.push(it.feeInferred ? '무료(추정)' : '무료'); }
+    else if (it.fee === 'unknown' && it.cat !== 'cctv') s -= P.unknownFeePenalty * (mode.freeOnly ? 2 : 1);
+    if (open === true) { s += W.open; why.push(is24h(it.hours) ? '24시간' : '지금 열림'); }
+    else if (open === false) { s -= P.closedPenalty; why.push('지금 닫힘'); }
+    var conf = confidence(it, (ctx.now || new Date()).getTime());
+    s += W.conf * conf;
+    if (it.owner === 'gov' || it.owner === 'public') { s += W.pub; why.push(OWNER_KO[it.owner]); }
+    else if (it.owner === 'building') why.push('건물');
+    if (it.access === 'customers') { s -= 0.1; why.push('이용객만'); }
+    var sf = safety(it, ctx.cctvIndex, P);
+    if (sf.cams) { s += (W.safety + (mode.safetyBoost || 0)) * sf.score; why.push('CCTV ' + sf.cams + '대 근처'); }
+    if (it.wheelchair === 'yes') why.push('휠체어 가능');
+    if (it.conflict) why.push('정보 엇갈림');
+    return { it: it, d: d, score: s, why: why, drop: drop, open: open, conf: conf, safety: sf };
+  }
+
+  function rank(items, origin, modeKey, ctx) {
+    ctx = ctx || {};
+    var cats = ctx.cats; // 사용자가 고른 분류
+    var ev = items.filter(function (it) { return it.cat !== 'cctv' && (!cats || cats.indexOf(it.cat) >= 0); })
+      .map(function (it) { return evaluate(it, origin, modeKey, ctx); });
+    var kept = ev.filter(function (e) { return !e.drop; }).sort(function (a, b) { return b.score - a.score; });
+    return { list: kept, dropped: ev.length - kept.length };
+  }
+
+  /** 차박·쉼 세트: 무료(또는 요금 모름) 주차 + 가까운 화장실 + 편의점 */
+  function restCombos(items, origin, ctx) {
+    ctx = ctx || {}; var P = ctx.params || PARAMS, now = ctx.now || new Date();
+    var tIdx = buildIndex(items, 'toilet'), sIdx = buildIndex(items.filter(function (i) { return i.cat === 'convenience' || i.cat === 'mart'; }));
+    var wIdx = buildIndex(items, 'water');
+    var out = [];
+    // 휴대폰 계산량을 줄이려고 가까운 주차장 150곳만 따져 봄(시뮬레이션에서 도심 계산이 느렸음)
+    var cands = items.filter(function (p) { return p.cat === 'parking' && p.access !== 'private' && p.fee !== 'paid'; })
+      .map(function (p) { return { p: p, d: haversine(origin, p) }; }).sort(function (a, b) { return a.d - b.d; }).slice(0, P.comboMaxParking || 150)
+      .map(function (x) { return x.p; });
+    cands.forEach(function (p) {
+      var toilets = nearby(tIdx, p, P.comboToiletRadius).filter(function (n) { return n.it.access !== 'private' && n.it.fee !== 'paid'; });
+      if (!toilets.length) return;
+      var t = toilets[0], tOpen = isOpenAt(t.it.hours, now);
+      var store = nearby(sIdx, p, P.comboStoreRadius)[0];
+      var water = nearby(wIdx, p, P.comboToiletRadius)[0];
+      var sf = safety(p, ctx.cctvIndex, P);
+      var d = haversine(origin, p);
+      var s = 1 / (1 + d / 8000) + (p.fee === 'free' ? 0.5 : 0) + (1 - t.d / P.comboToiletRadius) * 0.4 +
+        (tOpen === true ? 0.3 : tOpen === false ? -0.4 : 0) + (store ? 0.25 * (1 - store.d / P.comboStoreRadius) : 0) +
+        (water ? 0.1 : 0) + 0.2 * sf.score + (p.owner === 'gov' || p.owner === 'public' ? 0.15 : 0);
+      var why = [p.fee === 'free' ? '무료 주차' : '주차 요금 모름', '화장실 ' + fmtDist(t.d) + (tOpen === true ? '(열림)' : tOpen === false ? '(닫힘)' : '')];
+      if (store) why.push((store.it.cat === 'mart' ? '마트 ' : '편의점 ') + fmtDist(store.d));
+      if (water) why.push('식수 ' + fmtDist(water.d));
+      if (sf.cams) why.push('CCTV ' + sf.cams + '대');
+      out.push({ it: p, d: d, score: s, why: why, toilet: t, store: store, water: water, safety: sf });
+    });
+    return out.sort(function (a, b) { return b.score - a.score; });
+  }
+
+  // ───────────────────────── 조회 계획 ─────────────────────────
+  function shouldRequery(last, cur, params) {
+    params = params || PARAMS;
+    if (!last) return true;
+    var moved = haversine(last.pos, cur.pos), sec = (cur.t - last.t) / 1000;
+    if (moved > last.radius * 0.5) return true;          // 범위 절반 이상 벗어남
+    return moved >= params.requeryDistance && sec >= params.requeryMinSec;
+  }
+  function nextRadius(currentRadius, foundUseful, params) {
+    params = params || PARAMS;
+    if (foundUseful >= params.minResults) return null;
+    for (var i = 0; i < params.radiusSteps.length; i++) if (params.radiusSteps[i] > currentRadius) return params.radiusSteps[i];
+    return null;
+  }
+
+  var OVERPASS_ENDPOINTS = [
+    'https://overpass-api.de/api/interpreter',
+    'https://overpass.private.coffee/api/interpreter',
+    'https://maps.mail.ru/osm/tools/overpass/api/interpreter'
+  ];
+  var OSM_FILTERS = {
+    parking: ['nwr["amenity"="parking"]'],
+    toilet: ['nwr["amenity"="toilets"]'],
+    lodging: ['nwr["tourism"~"^(camp_site|caravan_site|hostel|hotel|motel|guest_house|alpine_hut|wilderness_hut)$"]', 'nwr["amenity"="shelter"]["shelter_type"!="public_transport"]'],
+    water: ['nwr["amenity"~"^(drinking_water|water_point)$"]'],
+    convenience: ['nwr["shop"="convenience"]'],
+    mart: ['nwr["shop"~"^(supermarket|department_store|wholesale|mall)$"]'],
+    food: ['nwr["amenity"~"^(restaurant|fast_food|cafe|food_court)$"]'],
+    cctv: ['node["man_made"="surveillance"]']
+  };
+  function buildOverpassQuery(p, radius, cats) {
+    var around = '(around:' + Math.round(radius) + ',' + p.lat.toFixed(6) + ',' + p.lon.toFixed(6) + ')';
+    var parts = [];
+    cats.forEach(function (c) { (OSM_FILTERS[c] || []).forEach(function (f) {
+      // 음식은 범위가 넓으면 너무 많아서 반경을 줄임
+      var a = (c === 'food' && radius > 1500) ? '(around:1500,' + p.lat.toFixed(6) + ',' + p.lon.toFixed(6) + ')' : around;
+      parts.push(f + a + ';');
+    }); });
+    // 필드 테스트(2026-12-17): 서울 1.5km 전 분류 응답 41.5초 → 서버 시간 한도 40초
+    return '[out:json][timeout:40];(' + parts.join('') + ');out center tags 1500;';
+  }
+
+  /** 여러 서버를 차례로 시도(시간 초과·429·5xx면 다음 서버). fetcher(url, body, timeoutMs) → Promise<{status, json}> */
+  function fetchWithFallback(endpoints, body, fetcher, opts) {
+    opts = opts || {}; var timeout = opts.timeout || 20000, tries = [];
+    var start = opts.startIndex || 0;
+    function attempt(k) {
+      if (k >= endpoints.length) return Promise.reject({ error: 'all_failed', tries: tries });
+      var url = endpoints[(start + k) % endpoints.length];
+      return fetcher(url, body, timeout).then(function (r) {
+        tries.push({ url: url, status: r.status });
+        if (r.status === 200 && r.json && r.json.elements) return { json: r.json, url: url, tries: tries };
+        return attempt(k + 1);
+      }, function (e) { tries.push({ url: url, status: 'error:' + (e && e.message || e) }); return attempt(k + 1); });
+    }
+    return attempt(0);
+  }
+
+  var api = {
+    CATS: CATS, FEE_KO: FEE_KO, OWNER_KO: OWNER_KO, ACCESS_KO: ACCESS_KO, PARAMS: PARAMS, PARAMS_V01: PARAMS_V01, cloneParams: cloneParams, MODES: MODES,
+    haversine: haversine, fmtDist: fmtDist, inKorea: inKorea, isOpenAt: isOpenAt, is24h: is24h,
+    nameSim: nameSim, normName: normName, makeItem: makeItem, classifyOsm: classifyOsm,
+    parseCsv: parseCsv, detectKrKind: detectKrKind, fromKrRow: fromKrRow, importKrCsv: importKrCsv,
+    dedupe: dedupe, confidence: confidence, buildIndex: buildIndex, nearby: nearby, safety: safety,
+    evaluate: evaluate, rank: rank, restCombos: restCombos, shouldRequery: shouldRequery, nextRadius: nextRadius,
+    OVERPASS_ENDPOINTS: OVERPASS_ENDPOINTS, buildOverpassQuery: buildOverpassQuery, fetchWithFallback: fetchWithFallback,
+    version: '0.2'
+  };
+  root.FS = api;
+  if (typeof module !== 'undefined') module.exports = api;
+})(typeof window !== 'undefined' ? window : this);
