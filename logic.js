@@ -601,7 +601,64 @@
     });
   }
 
+  // ───────────────────────── v0.3 검색 편의 ─────────────────────────
+  /** 말로 찾기: 「정선 무료 화장실」 → 장소 「정선」 + 무료만 + 화장실.
+   *  장소가 없으면(「근처 화장실」) 지금 위치에서 찾음. */
+  var Q_RULES = [
+    { re: /급해|급함|급한|당장|빨리/g, mode: 'urgent' },
+    { re: /차박|캠핑카|노지|스텔스/g, mode: 'rest' },
+    { re: /안심|밤길|cctv|씨씨티비/gi, mode: 'safe' },
+    { re: /무료|공짜|공영|free/gi, mode: 'free' },
+    { re: /화장실|변소|toilets?|restroom|wc/gi, cat: 'toilet' },
+    { re: /주차장?|파킹|parking/gi, cat: 'parking' },
+    { re: /캠핑장?|야영장?|오토캠핑|휴양림|글램핑/g, cat: 'lodging', sub: 'camp' },
+    { re: /숙소|숙박|게스트하우스|호텔|모텔|민박|펜션|대피소|쉼터|산장|hostel|hotel/gi, cat: 'lodging' },
+    { re: /편의점|cu|gs25|세븐일레븐|이마트24/gi, cat: 'convenience' },
+    { re: /대형마트|마트|슈퍼|하나로|supermarket/gi, cat: 'mart' },
+    { re: /식당|밥집?|맛집|음식|카페|커피|국밥|restaurant|cafe/gi, cat: 'food' },
+    { re: /식수|약수터?|물 ?마실|음수대|drinking water/gi, cat: 'water' },
+    { re: /24시간?|밤새|24h/gi, flag: 'open24' },
+    { re: /휠체어|장애인|wheelchair/gi, flag: 'wheelchair' },
+    { re: /지금 ?열린|열려 ?있는|영업 ?중/g, flag: 'openNow' },
+    { re: /내 ?주변|근처|주변|가까운|여기|nearby|near me/gi, here: true }
+  ];
+  function parseQuery(text) {
+    var s = ' ' + String(text || '') + ' ', out = { place: '', mode: null, cats: [], flags: {}, here: false };
+    Q_RULES.forEach(function (r) {
+      if (!r.re.test(s)) return; r.re.lastIndex = 0;
+      s = s.replace(r.re, ' ');
+      if (r.mode && !out.mode) out.mode = r.mode;
+      if (r.cat && out.cats.indexOf(r.cat) < 0) out.cats.push(r.cat);
+      if (r.flag) out.flags[r.flag] = true;
+      if (r.here) out.here = true;
+    });
+    out.place = s.replace(/에서|에 있는|있는|찾아 ?줘|알려 ?줘|어디|좀|할 ?곳|하기 ?좋은|갈 ?만한|장소|곳|\s요\s|\?|!|,/g, ' ').replace(/\s+/g, ' ').trim();
+    if (!out.place) out.here = true;
+    if (out.mode === 'urgent' && !out.cats.length) out.cats = ['toilet'];
+    if (out.flags.openNow && !out.mode) out.mode = 'safe';
+    return out;
+  }
+
+  /** 걸어서·차로 걸리는 시간(직선거리 × 굽은 길 1.3) */
+  function travelText(m) {
+    var road = m * 1.3, walk = Math.max(1, Math.round(road / 75)), car = Math.max(1, Math.round(road / 500));
+    return walk <= 25 ? '걸어서 ' + walk + '분' : '차로 ' + car + '분';
+  }
+
+  /** 겹침 캐시: 예전에 받은 원(위치·반경·분류)이 지금 찾는 원을 다 덮으면 그 자료를 바로 씀 */
+  function cacheFind(entries, p, R, cats, now, maxAgeMs) {
+    var best = null;
+    (entries || []).forEach(function (e) {
+      if (now - e.t > maxAgeMs) return;
+      if (haversine(p, e) + R > e.R) return;
+      if (!cats.every(function (c) { return e.cats.indexOf(c) >= 0; })) return;
+      if (!best || e.t > best.t) best = e;
+    });
+    return best;
+  }
+
   var api = {
+    parseQuery: parseQuery, travelText: travelText, cacheFind: cacheFind,
     fetchHedged: fetchHedged,
     CATS: CATS, FEE_KO: FEE_KO, OWNER_KO: OWNER_KO, ACCESS_KO: ACCESS_KO, PARAMS: PARAMS, PARAMS_V01: PARAMS_V01, cloneParams: cloneParams, MODES: MODES,
     haversine: haversine, fmtDist: fmtDist, inKorea: inKorea, isOpenAt: isOpenAt, is24h: is24h,
