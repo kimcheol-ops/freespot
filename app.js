@@ -40,23 +40,25 @@
   // v0.5 전국주차장정보표준데이터(앱에 들어 있음, 0.25도 칸). 칸 순서는 tools/make_data.py COLS 와 같아야 함
   var PK_COLS = ['주차장명', '주차장구분', '주차장유형', '소재지도로명주소', '주차구획수', '평일운영시작시각', '평일운영종료시각', '토요일운영시작시각', '토요일운영종료시각',
     '공휴일운영시작시각', '공휴일운영종료시각', '요금정보', '주차기본요금', '관리기관명', '전화번호', '위도', '경도', '데이터기준일자'];
-  var pkIdx = null, pkCells = {};
-  function krParking(p, R) {
+  // v0.6.2 시·도, 시·군, 국립공원이 공개한 화장실(앱에 들어 있음). 칸 순서는 tools/make_data.py WC 와 같아야 함
+  var WC_COLS = ['화장실명', '구분', '소재지도로명주소', '관리기관명', '개방시간', '장애인용대변기수', '기저귀교환대유무', '화장실입구CCTV설치유무', '위도', '경도', '데이터기준일자'];
+  var krParking = krCells('parking', PK_COLS), krToilet = krCells('toilet', WC_COLS);
+  function krCells(kind, cols) { var pkIdx = null, pkCells = {}; return function (p, R) {
     if (!FS.inKorea(p)) return Promise.resolve([]);
-    pkIdx = pkIdx || fetch('data/kr/parking/index.json', { cache: 'no-cache' }).then(function (r) { if (!r.ok) throw 0; return r.json(); }).catch(function () { pkIdx = null; return { cells: [] }; });
+    pkIdx = pkIdx || fetch('data/kr/' + kind + '/index.json', { cache: 'no-cache' }).then(function (r) { if (!r.ok) throw 0; return r.json(); }).catch(function () { pkIdx = null; return { cells: [] }; });
     return pkIdx.then(function (ix) {
       var dLat = R / 111000, dLon = R / (111000 * Math.cos(p.lat * Math.PI / 180)), jobs = [];
       for (var a = Math.floor((p.lat - dLat) * 4); a <= Math.floor((p.lat + dLat) * 4); a++)
         for (var b = Math.floor((p.lon - dLon) * 4); b <= Math.floor((p.lon + dLon) * 4); b++) (function (k) {
           if (ix.cells.indexOf(k) < 0) return;
-          jobs.push(pkCells[k] || (pkCells[k] = fetch('data/kr/parking/' + k + '.json?v=' + ix.date).then(function (r) { if (!r.ok) throw 0; return r.json(); }).then(function (rows) {
-            return rows.map(function (row, i) { var o = {}; PK_COLS.forEach(function (c, j) { o[c] = String(row[j]); }); return FS.fromKrRow('parking', o, k + ':' + i); }).filter(Boolean);
+          jobs.push(pkCells[k] || (pkCells[k] = fetch('data/kr/' + kind + '/' + k + '.json?v=' + ix.date).then(function (r) { if (!r.ok) throw 0; return r.json(); }).then(function (rows) {
+            return rows.map(function (row, i) { var o = {}; cols.forEach(function (c, j) { o[c] = String(row[j]); }); return FS.fromKrRow(kind, o, k + ':' + i); }).filter(Boolean);
           }).catch(function () { delete pkCells[k]; return []; })));
         })(a + '_' + b);
       return Promise.all(jobs).then(function (xs) { return [].concat.apply([], xs).filter(function (it) { return FS.haversine(p, it) <= R; }); });
     });
-  }
-  function krInBox(p, R) { return Promise.all([krStored(p, R), krParking(p, R)]).then(function (r) { return r[0].concat(r[1]); }); }
+  }; }
+  function krInBox(p, R) { return Promise.all([krStored(p, R), krParking(p, R), krToilet(p, R)]).then(function (r) { return r[0].concat(r[1], r[2]); }); }
   function krStored(p, R) {
     var dLat = R / 111000, dLon = R / (111000 * Math.cos(p.lat * Math.PI / 180));
     return dbp.then(function (d) { if (!d) return []; return new Promise(function (res) {

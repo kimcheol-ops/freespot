@@ -1021,27 +1021,6 @@
   "cc": "JP"
  },
  {
-  "name": "이시가키",
-  "lat": 24.34,
-  "lon": 124.156,
-  "radius": 4000,
-  "date": "2026-12-20",
-  "count": 589,
-  "cats": [
-   "parking",
-   "toilet",
-   "lodging",
-   "water",
-   "convenience",
-   "mart",
-   "food",
-   "cctv",
-   "spot",
-   "wash"
-  ],
-  "cc": "JP"
- },
- {
   "name": "타이중",
   "lat": 24.14,
   "lon": 120.683,
@@ -1189,54 +1168,12 @@
   "cc": "VN"
  },
  {
-  "name": "푸꾸옥",
-  "lat": 10.217,
-  "lon": 103.96,
-  "radius": 4000,
-  "date": "2026-12-20",
-  "count": 521,
-  "cats": [
-   "parking",
-   "toilet",
-   "lodging",
-   "water",
-   "convenience",
-   "mart",
-   "food",
-   "cctv",
-   "spot",
-   "wash"
-  ],
-  "cc": "VN"
- },
- {
   "name": "사파",
   "lat": 22.335,
   "lon": 103.842,
   "radius": 4000,
   "date": "2026-12-20",
   "count": 497,
-  "cats": [
-   "parking",
-   "toilet",
-   "lodging",
-   "water",
-   "convenience",
-   "mart",
-   "food",
-   "cctv",
-   "spot",
-   "wash"
-  ],
-  "cc": "VN"
- },
- {
-  "name": "하롱",
-  "lat": 20.952,
-  "lon": 107.048,
-  "radius": 4000,
-  "date": "2026-12-20",
-  "count": 142,
   "cats": [
    "parking",
    "toilet",
@@ -1363,48 +1300,6 @@
   "radius": 2500,
   "date": "2026-12-20",
   "count": 1854,
-  "cats": [
-   "parking",
-   "toilet",
-   "lodging",
-   "water",
-   "convenience",
-   "mart",
-   "food",
-   "cctv",
-   "spot",
-   "wash"
-  ],
-  "cc": "PH"
- },
- {
-  "name": "보라카이",
-  "lat": 11.962,
-  "lon": 121.927,
-  "radius": 4000,
-  "date": "2026-12-20",
-  "count": 688,
-  "cats": [
-   "parking",
-   "toilet",
-   "lodging",
-   "water",
-   "convenience",
-   "mart",
-   "food",
-   "cctv",
-   "spot",
-   "wash"
-  ],
-  "cc": "PH"
- },
- {
-  "name": "보홀팡라오",
-  "lat": 9.55,
-  "lon": 123.77,
-  "radius": 5000,
-  "date": "2026-12-20",
-  "count": 451,
   "cats": [
    "parking",
    "toilet",
@@ -1609,48 +1504,6 @@
   "cc": "CN"
  },
  {
-  "name": "웨이하이",
-  "lat": 37.507,
-  "lon": 122.12,
-  "radius": 5000,
-  "date": "2026-12-20",
-  "count": 167,
-  "cats": [
-   "parking",
-   "toilet",
-   "lodging",
-   "water",
-   "convenience",
-   "mart",
-   "food",
-   "cctv",
-   "spot",
-   "wash"
-  ],
-  "cc": "CN"
- },
- {
-  "name": "옌타이",
-  "lat": 37.536,
-  "lon": 121.392,
-  "radius": 5000,
-  "date": "2026-12-20",
-  "count": 255,
-  "cats": [
-   "parking",
-   "toilet",
-   "lodging",
-   "water",
-   "convenience",
-   "mart",
-   "food",
-   "cctv",
-   "spot",
-   "wash"
-  ],
-  "cc": "CN"
- },
- {
   "name": "다롄",
   "lat": 38.919,
   "lon": 121.64,
@@ -1670,5 +1523,152 @@
    "wash"
   ],
   "cc": "CN"
+ },
+ {
+  "name": "웨이하이",
+  "lat": 37.507,
+  "lon": 122.12,
+  "radius": 10000,
+  "date": "2026-12-20",
+  "count": 282,
+  "cats": [
+   "parking",
+   "toilet",
+   "lodging",
+   "water",
+   "convenience",
+   "mart",
+   "food",
+   "cctv",
+   "spot",
+   "wash"
+  ],
+  "cc": "CN"
+ },
+ {
+  "name": "옌타이",
+  "lat": 37.536,
+  "lon": 121.392,
+  "radius": 10000,
+  "date": "2026-12-20",
+  "count": 480,
+  "cats": [
+   "parking",
+   "toilet",
+   "lodging",
+   "water",
+   "convenience",
+   "mart",
+   "food",
+   "cctv",
+   "spot",
+   "wash"
+  ],
+  "cc": "CN"
+ },
+ {
+  "name": "푸꾸옥",
+  "lat": 10.217,
+  "lon": 103.96,
+  "radius": 10000,
+  "date": "2026-12-20",
+  "count": 750,
+  "cats": [
+   "parking",
+   "toilet",
+   "lodging",
+   "water",
+   "convenience",
+   "mart",
+   "food",
+   "cctv",
+   "spot",
+   "wash"
+  ],
+  "cc": "VN"
+ },
+ {
+  "name": "하롱",
+  "lat": 20.952,
+  "lon": 107.048,
+  "radius": 10000,
+  "date": "2026-12-20",
+  "count": 287,
+  "cats": [
+   "parking",
+   "toilet",
+   "lodging",
+   "water",
+   "convenience",
+   "mart",
+   "food",
+   "cctv",
+   "spot",
+   "wash"
+  ],
+  "cc": "VN"
+ },
+ {
+  "name": "보라카이",
+  "lat": 11.962,
+  "lon": 121.927,
+  "radius": 6000,
+  "date": "2026-12-20",
+  "count": 739,
+  "cats": [
+   "parking",
+   "toilet",
+   "lodging",
+   "water",
+   "convenience",
+   "mart",
+   "food",
+   "cctv",
+   "spot",
+   "wash"
+  ],
+  "cc": "PH"
+ },
+ {
+  "name": "이시가키",
+  "lat": 24.34,
+  "lon": 124.156,
+  "radius": 10000,
+  "date": "2026-12-20",
+  "count": 701,
+  "cats": [
+   "parking",
+   "toilet",
+   "lodging",
+   "water",
+   "convenience",
+   "mart",
+   "food",
+   "cctv",
+   "spot",
+   "wash"
+  ],
+  "cc": "JP"
+ },
+ {
+  "name": "보홀팡라오",
+  "lat": 9.55,
+  "lon": 123.77,
+  "radius": 10000,
+  "date": "2026-12-20",
+  "count": 693,
+  "cats": [
+   "parking",
+   "toilet",
+   "lodging",
+   "water",
+   "convenience",
+   "mart",
+   "food",
+   "cctv",
+   "spot",
+   "wash"
+  ],
+  "cc": "PH"
  }
 ]

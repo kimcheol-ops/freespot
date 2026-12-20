@@ -20,7 +20,7 @@
     car:  { reach: 8000, next: 5000, scale: 3000, side: 600 }
   };
   var STAY = { spot: 50, meal: 30 }; // 머무는 시간(분)
-  var COURSE_CATS = ['spot', 'parking', 'toilet', 'food', 'convenience'];
+  var COURSE_CATS = ['spot', 'parking', 'toilet', 'food', 'convenience', 'mart'];
 
   function moodFit(it, mood) {
     var f = MOODS[mood].fit[it.sub] || 0;
@@ -29,6 +29,15 @@
   }
   function moveMin(m, way) { var r = m * 1.3; return Math.max(1, Math.round(way === 'car' ? r / 500 + 3 : r / 75)); } // 차는 주차 시간 3분 더함
   function addMin(d, m) { return new Date(d.getTime() + m * 60000); }
+
+  /** v0.6.2 공중화장실 정보가 없을 때 대신 들러 볼 곳. 확인된 화장실이 아니므로 'toilet'과 섞지 않음.
+   *  2 = 화장실이 있다고 표시됨, 1 = 보통 있는 건물, 0.5 = 손님이면 쓸 수 있는 곳, 0 = 아님 */
+  function backupRank(it) {
+    if (it.access === 'private' || it.cat === 'toilet' || it.cat === 'cctv' || it.cat === 'lodging') return 0;
+    if (it.extra && it.extra.toilets) return 2;
+    if (/^(mall|department_store|museum|library)$/.test(it.sub)) return 1;
+    return /^(fast_food|cafe|food_court)$/.test(it.sub) ? 0.5 : 0;
+  }
 
   /** 지금 위치 → 어울리는 곳 2곳 + 무료 주차 + 화장실 + 한 끼.
    *  ctx: { now, way:'walk'|'car', skip(다른 코스 번호), sunset(Date) } · 못 만들면 null */
@@ -47,6 +56,11 @@
     }
     function toiletNear(p, at) {
       return FS.nearby(tIdx, p, C.side).filter(function (n) { return FS.isOpenAt(n.it.hours, at) !== false; })[0] || null;
+    }
+    var bIdx = FS.buildIndex(items.filter(function (i) { return backupRank(i) > 0; }));
+    function backupNear(p, at) {
+      return FS.nearby(bIdx, p, C.side).filter(function (n) { return FS.isOpenAt(n.it.hours, at) !== false; })
+        .sort(function (a, b) { return backupRank(b.it) - backupRank(a.it) || a.d - b.d; })[0] || null;
     }
     function candidate(it, from, limit) {
       var fit = moodFit(it, mood); if (!fit || it.fee === 'paid' || it.fee === 'mixed' || !usable(it)) return null;
@@ -79,7 +93,12 @@
     var unknown = stops.some(function (x) { return x.kind === 'spot' && (x.it.fee !== 'free' || (way === 'car' && (!x.parking || x.parking.it.fee !== 'free'))); });
     return { mood: mood, way: way, stops: stops, start: now, end: end, backD: backD, minutes: Math.round((end - now) / 60000),
       costKnown: !unknown, warns: courseWarns(stops, ctx.sunset), choices: Math.min(firsts.length, 6) };
-    function step(kind, c) { return { kind: kind, it: c.it, d: c.d, at: c.at, parking: c.parking, toilet: c.toilet }; }
+    function step(kind, c) { return { kind: kind, it: c.it, d: c.d, at: c.at, parking: c.parking, toilet: c.toilet, backup: kind === 'spot' && !c.toilet ? backupNear(c.it, c.at) : null }; }
+  }
+
+  function backupText(x) {
+    var b = x.backup, r = backupRank(b.it), n = b.it === x.it ? '이 건물 안' : (b.it.name || FS.CATS[b.it.cat].ko) + '(' + FS.fmtDist(b.d) + ')';
+    return n + (r === 2 ? '에 화장실이 있다고 표시돼 있어요. 쓸 수 있는지 물어보세요.' : r === 1 ? '에 물어보세요. 확인된 화장실은 아니에요.' : '은(는) 손님이면 쓸 수 있을지도 몰라요. 확인된 화장실은 아니에요.');
   }
 
   function courseWarns(stops, sunset) {
@@ -89,7 +108,7 @@
       if (FS.isOpenAt(x.it.hours, x.at) === false) warns.push(n + '은(는) 도착할 때 닫혀 있을 수 있습니다.');
       if (x.kind !== 'spot') return;
       if (sunset && !INDOOR[x.it.sub] && addMin(x.at, STAY.spot) > sunset) warns.push(n + '에 있는 동안 해가 집니다. 밝을 때 나오세요.');
-      if (!x.toilet) warns.push(n + ' 가까이 화장실 정보가 없습니다. 미리 들르세요.');
+      if (!x.toilet) warns.push(n + ' 가까이 공중화장실 정보가 없습니다. ' + (x.backup ? backupText(x) : '미리 들르세요.'));
     });
     return warns;
   }
@@ -132,6 +151,6 @@
   ];
   function questionOf(date) { return QUESTIONS[Math.floor((date.getTime() - date.getTimezoneOffset() * 60000) / 864e5) % QUESTIONS.length]; }
 
-  root.FSRest = { STAY: STAY, courseWarns: courseWarns, MOODS: MOODS, COURSE: COURSE, COURSE_CATS: COURSE_CATS, moodFit: moodFit, planCourse: planCourse, weatherAdvice: weatherAdvice,
+  root.FSRest = { backupRank: backupRank, STAY: STAY, courseWarns: courseWarns, MOODS: MOODS, COURSE: COURSE, COURSE_CATS: COURSE_CATS, moodFit: moodFit, planCourse: planCourse, weatherAdvice: weatherAdvice,
     cleanWon: cleanWon, savings: savings, questionOf: questionOf, QUESTIONS: QUESTIONS };
 })(typeof window !== 'undefined' ? window : this);

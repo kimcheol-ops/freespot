@@ -8,7 +8,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="lib/leaflet.css">
-<link rel="stylesheet" href="style.css?v=0.6.1">
+<link rel="stylesheet" href="style.css?v=0.6.2">
 </head>
 <body>
 <header id="top">
@@ -53,7 +53,7 @@
   <label id="autoRow" hidden><input type="checkbox" id="optAuto"> 휴대폰을 켜면 알림 띄우기(누르면 바로 열림)</label>
   <p id="apkRow" hidden><a class="btnlink" href="download/freespot.apk">안드로이드 앱 설치 파일 받기</a></p>
   <h4>한국 공공데이터 넣기 (CSV)</h4>
-  <p class="small">공공데이터포털에서 받은 <b>전국공중화장실표준데이터 · 전국주차장정보표준데이터 · 전국CCTV표준데이터 · 캠핑장/휴양림</b> CSV를 고르면 이 휴대폰 안에만 저장됩니다.</p>
+  <p class="small">공공데이터포털에서 받은 화장실·주차장·CCTV·캠핑장 CSV(<b>위도·경도 칸이 있는 것</b>)를 고르면 이 휴대폰 안에만 저장됩니다. 전국 주차장과 일부 지역 화장실은 이미 들어 있습니다.</p>
   <input type="file" id="csvFile" accept=".csv,text/csv" multiple>
   <div id="importLog" class="small"></div>
   <h4>내 제보</h4>
@@ -63,14 +63,14 @@
   <div class="row"><button id="btnBackup" type="button">파일로 저장</button><label class="btnlike">되돌리기<input type="file" id="restoreFile" accept=".json,application/json" hidden></label></div>
   <h4>저장된 지도 자료</h4>
   <button id="btnClearCache" type="button">저장된 자료 지우기</button>
-  <p class="small">지도 © OpenStreetMap 기여자 · 장소 자료 OpenStreetMap(ODbL) · 공공데이터포털(공공누리) · 날씨 Open-Meteo(CC BY 4.0). 쉼표지도 서버는 없습니다. 주변을 찾을 때 찾는 자리의 좌표와 검색한 지명이 공개 지도 서버로, 날씨를 볼 때 약 10km 단위 좌표가 날씨 서버로, 쉼 코스와 자차 시간을 볼 때 들를 곳의 좌표가 길찾기 서버(OSRM·FOSSGIS)로 갑니다. 주차장 요금은 전국주차장정보표준데이터(2026년), 공항은 OurAirports 자료입니다.</p>
+  <p class="small">지도 © OpenStreetMap 기여자 · 장소 자료 OpenStreetMap(ODbL) · 공공데이터포털(공공누리) · 날씨 Open-Meteo(CC BY 4.0). 쉼표지도 서버는 없습니다. 주변을 찾을 때 찾는 자리의 좌표와 검색한 지명이 공개 지도 서버로, 날씨를 볼 때 약 10km 단위 좌표가 날씨 서버로, 쉼 코스와 자차 시간을 볼 때 들를 곳의 좌표가 길찾기 서버(OSRM·FOSSGIS)로 갑니다. 주차장 요금은 전국주차장정보표준데이터(2026년), 국내 화장실은 국립공원공단·서울교통공사·전북특별자치도·제주시 등 20개 자료(공공데이터포털)를 다듬은 것, 공항은 OurAirports 자료입니다.</p>
   <form method="dialog"><button class="close">닫기</button></form>
 </dialog>
 
 <script src="lib/leaflet.js"></script>
-<script src="logic.js?v=0.6.1"></script>
-<script src="rest.js?v=0.6.1"></script>
-<script src="world.js?v=0.6.1"></script>
-<script src="app.js?v=0.6.1"></script>
+<script src="logic.js?v=0.6.2"></script>
+<script src="rest.js?v=0.6.2"></script>
+<script src="world.js?v=0.6.2"></script>
+<script src="app.js?v=0.6.2"></script>
 </body>
 </html>

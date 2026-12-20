@@ -1,5 +1,5 @@
 // 쉼표지도 오프라인용: 앱 화면은 미리 저장, 지도 타일은 본 것만 저장
-var V = 'freespot-v0.6.1';
+var V = 'freespot-v0.6.2';
 var SHELL = ['./', 'index.html', 'style.css', 'logic.js', 'rest.js', 'world.js', 'config.json', 'app.js', 'manifest.json', 'icon.svg',
   'lib/leaflet.css', 'lib/leaflet.js'];
 self.addEventListener('install', function (e) { e.waitUntil(caches.open(V).then(function (c) { return c.addAll(SHELL); }).then(function () { return self.skipWaiting(); })); });
