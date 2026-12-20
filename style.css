@@ -32,7 +32,7 @@ html,body{margin:0;height:100%;font-family:system-ui,-apple-system,"Apple SD Got
 .tag.free{background:#d1fae5;color:#065f46}.tag.paid{background:#fef3c7;color:#92400e}.tag.warn{background:#fee2e2;color:#991b1b}
 .pin{border-radius:50%;color:#fff;font:700 11px/1 system-ui;display:flex;align-items:center;justify-content:center;border:2px solid #fff;box-shadow:0 1px 3px rgba(0,0,0,.35)}
 .pin.free{outline:3px solid #34d399}
-.cctv-dot{width:8px;height:8px;border-radius:50%;background:#475569;opacity:.55}
+
 dialog{border:0;border-radius:16px;max-width:520px;width:calc(100vw - 24px);padding:16px;box-shadow:0 8px 30px rgba(0,0,0,.3)}
 dialog::backdrop{background:rgba(0,0,0,.35)}
 dialog h3{margin:0 0 8px}dialog h4{margin:14px 0 4px;font-size:15px}

@@ -42,14 +42,15 @@
     '공휴일운영시작시각', '공휴일운영종료시각', '요금정보', '주차기본요금', '관리기관명', '전화번호', '위도', '경도', '데이터기준일자'];
   // v0.6.2 시·도, 시·군, 국립공원이 공개한 화장실(앱에 들어 있음). 칸 순서는 tools/make_data.py WC 와 같아야 함
   var WC_COLS = ['화장실명', '구분', '소재지도로명주소', '관리기관명', '개방시간', '장애인용대변기수', '기저귀교환대유무', '화장실입구CCTV설치유무', '위도', '경도', '데이터기준일자'];
-  var krParking = krCells('parking', PK_COLS), krToilet = krCells('toilet', WC_COLS);
-  function krCells(kind, cols) { var pkIdx = null, pkCells = {}; return function (p, R) {
+  var krParking = krCells('parking', PK_COLS), krToilet = krCells('toilet', WC_COLS), krCctv = krCells('cctv', ['위도', '경도', '카메라대수'], 10);
+  function krCells(kind, cols, per) { per = per || 4; // 1도를 나눈 칸 수
+    var pkIdx = null, pkCells = {}; return function (p, R) {
     if (!FS.inKorea(p)) return Promise.resolve([]);
     pkIdx = pkIdx || fetch('data/kr/' + kind + '/index.json', { cache: 'no-cache' }).then(function (r) { if (!r.ok) throw 0; return r.json(); }).catch(function () { pkIdx = null; return { cells: [] }; });
     return pkIdx.then(function (ix) {
       var dLat = R / 111000, dLon = R / (111000 * Math.cos(p.lat * Math.PI / 180)), jobs = [];
-      for (var a = Math.floor((p.lat - dLat) * 4); a <= Math.floor((p.lat + dLat) * 4); a++)
-        for (var b = Math.floor((p.lon - dLon) * 4); b <= Math.floor((p.lon + dLon) * 4); b++) (function (k) {
+      for (var a = Math.floor((p.lat - dLat) * per); a <= Math.floor((p.lat + dLat) * per); a++)
+        for (var b = Math.floor((p.lon - dLon) * per); b <= Math.floor((p.lon + dLon) * per); b++) (function (k) {
           if (ix.cells.indexOf(k) < 0) return;
           jobs.push(pkCells[k] || (pkCells[k] = fetch('data/kr/' + kind + '/' + k + '.json?v=' + ix.date).then(function (r) { if (!r.ok) throw 0; return r.json(); }).then(function (rows) {
             return rows.map(function (row, i) { var o = {}; cols.forEach(function (c, j) { o[c] = String(row[j]); }); return FS.fromKrRow(kind, o, k + ':' + i); }).filter(Boolean);
@@ -58,7 +59,7 @@
       return Promise.all(jobs).then(function (xs) { return [].concat.apply([], xs).filter(function (it) { return FS.haversine(p, it) <= R; }); });
     });
   }; }
-  function krInBox(p, R) { return Promise.all([krStored(p, R), krParking(p, R), krToilet(p, R)]).then(function (r) { return r[0].concat(r[1], r[2]); }); }
+  function krInBox(p, R) { return Promise.all([krStored(p, R), krParking(p, R), krToilet(p, R), krCctv(p, Math.min(R, 5000))]).then(function (r) { return r[0].concat(r[1], r[2], r[3]); }); }
   function krStored(p, R) {
     var dLat = R / 111000, dLon = R / (111000 * Math.cos(p.lat * Math.PI / 180));
     return dbp.then(function (d) { if (!d) return []; return new Promise(function (res) {
@@ -78,7 +79,7 @@
   // ── 지도 ──
   var map = L.map('map', { zoomControl: false, attributionControl: true }).setView([DEFAULT_POS.lat, DEFAULT_POS.lon], 15);
   L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© OpenStreetMap' }).addTo(map);
-  var layer = L.layerGroup().addTo(map), cctvLayer = L.layerGroup().addTo(map), meMarker = null;
+  var layer = L.layerGroup().addTo(map), cctvLayer = L.layerGroup().addTo(map), cctvCanvas = L.canvas({ padding: .3 }), meMarker = null;
   map.on('moveend', function () {
     if (!st.lastQuery || $('#sheet').classList.contains('loading')) return;
     var c = map.getCenter(); var d = FS.haversine(st.lastQuery.pos, { lat: c.lat, lon: c.lng });
@@ -274,7 +275,7 @@
     rows = rows.slice(0, st.mode === 'rest' ? 40 : 60);
     $('#btnSort').textContent = st.sort === 'dist' ? '가까운 순 ▾' : '추천순 ▾';
     if ($('#optCctv').checked) st.items.forEach(function (it) {
-      if (it.cat === 'cctv') L.marker([it.lat, it.lon], { icon: L.divIcon({ className: '', iconSize: [8, 8], html: '<div class="cctv-dot"></div>' }), interactive: false }).addTo(cctvLayer);
+      if (it.cat === 'cctv') L.circleMarker([it.lat, it.lon], { renderer: cctvCanvas, radius: 3.5, stroke: false, fillColor: '#475569', fillOpacity: .55, interactive: false }).addTo(cctvLayer);
     });
     var html = rows.map(function (e, i) {
       var it = e.it, c = FS.CATS[it.cat];
