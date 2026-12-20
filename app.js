@@ -391,6 +391,9 @@
   var PRESETS = ['근처 무료 화장실', '급해요', '근처 무료 주차', '차박 할 곳', '24시간 편의점', '근처 식수', '밤길 안심 화장실', '근처 캠핑장'];
   function geocode(place) {
     var key = place.toLowerCase();
+    return bundleIdx.then(function (list) { return FS.cityOf(place, list) || geocodeNet(place, key); });
+  }
+  function geocodeNet(place, key) {
     if (geoCache[key]) return Promise.resolve(geoCache[key]); // 한 번 찾은 지명은 바로
     var wait1 = Math.max(0, 1100 - (Date.now() - lastGeo)); // 무료 서버 예의: 초당 1회
     return new Promise(function (r) { setTimeout(r, wait1); }).then(function () {
@@ -570,7 +573,16 @@
   var DESTS = ['제주', '후쿠오카', '오사카', '타이베이', '다낭', '방콕', '싱가포르', '칭다오'];
   function drawTrip() {
     $('#todayBody').innerHTML = '<form id="tripForm"><input id="tpFrom" placeholder="출발 (비우면 지금 지도 위치)" aria-label="출발" value="' + esc(td.tpFrom || '') + '"><div class="row"><input id="tpTo" placeholder="어디로 떠날까요?" aria-label="도착" value="' + esc(td.tpTo || '') + '"><button type="submit">알아보기</button></div></form><div class="pick">' +
-      DESTS.map(function (x) { return '<button type="button" class="chip" data-dest="' + x + '">' + x + '</button>'; }).join('') + '</div><div id="trip">' + (td.tripHtml || '<p class="small">자차, 배, 비행기로 가는 길과 그 나라에서 필요한 정보를 한 번에 보여 줍니다.</p>') + '</div>';
+      DESTS.map(function (x) { return '<button type="button" class="chip" data-dest="' + x + '">' + x + '</button>'; }).join('') + '</div><select id="tpCity" aria-label="나라별 도시"><option value="">나라별 도시 고르기</option></select><div id="trip">' + (td.tripHtml || '<p class="small">자차, 배, 비행기로 가는 길과 그 나라에서 필요한 정보를 한 번에 보여 줍니다.</p>') + '</div>';
+    fillCities();
+  }
+  function fillCities() {
+    bundleIdx.then(function (list) {
+      var el = $('#tpCity'), by = {}; if (!el) return;
+      list.forEach(function (b) { if (b.cc && b.cc !== 'KR') (by[b.cc] = by[b.cc] || []).push(b.name); });
+      el.innerHTML = '<option value="">나라별 도시 고르기</option>' + Object.keys(by).map(function (k) { return '<optgroup label="' + W5.COUNTRIES[k].ko + '">' + by[k].sort().map(function (n) { return '<option' + (n === td.tpTo ? ' selected' : '') + '>' + esc(n) + '</option>'; }).join('') + '</optgroup>'; }).join('');
+      el.onchange = function () { if (el.value) { $('#tpTo').value = el.value; runTrip(); } };
+    });
   }
   function runTrip() {
     var to = $('#tpTo').value.trim(), from = $('#tpFrom').value.trim(); if (!to) return toast('어디로 갈지 적어 주세요');
@@ -606,8 +618,10 @@
     return h + '<div class="go2"><button type="button" data-do="goto">' + esc(name) + ' 주변 화장실·쉴 곳 보기</button></div>';
   }
   function speak(i, lang) {
+    var code = { ja: 'ja-JP', vi: 'vi-VN', th: 'th-TH', id: 'id-ID', ms: 'ms-MY', en: 'en-US' }[lang] || lang;
+    if (window.FSApp) return window.FSApp.speak(W5.PHRASES[lang][i], code);
     if (!window.speechSynthesis) return toast('이 기기는 소리로 읽기가 안 됩니다');
-    var u = new SpeechSynthesisUtterance(W5.PHRASES[lang][i]); u.lang = { ja: 'ja-JP', vi: 'vi-VN', th: 'th-TH', id: 'id-ID', ms: 'ms-MY', en: 'en-US' }[lang] || lang; u.rate = 0.9;
+    var u = new SpeechSynthesisUtterance(W5.PHRASES[lang][i]); u.lang = code; u.rate = 0.9;
     speechSynthesis.cancel(); speechSynthesis.speak(u);
   }
 
@@ -684,6 +698,7 @@
   var MINE = ['fs_saved', 'fs_diary', 'fs_favs'];
   $('#btnBackup').onclick = function () {
     var o = { app: 'freespot', v: 1 }; MINE.forEach(function (k) { o[k] = store(k); });
+    if (window.FSApp) return window.FSApp.save('쉼표지도_내기록.json', JSON.stringify(o, null, 1));
     var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(o, null, 1)], { type: 'application/json' }));
     a.download = '쉼표지도_내기록.json'; a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); }, 5000);
   };
@@ -701,6 +716,13 @@
       favs = store('fs_favs'); renderFavs(); toast('기록을 되돌렸어요');
     }).catch(function () { toast('쉼표지도 백업 파일이 아닙니다'); });
   };
+
+  // ── 안드로이드 앱(android/)에서 열렸을 때: 공유·자동 알림은 휴대폰 기능을 씀 ──
+  if (window.FSApp && $('#autoRow')) {
+    navigator.share = function (o) { window.FSApp.share([o.text, o.url].filter(Boolean).join(' ')); return Promise.resolve(); };
+    $('#autoRow').hidden = false; $('#optAuto').checked = window.FSApp.getAuto();
+    $('#optAuto').onchange = function () { window.FSApp.setAuto(this.checked); };
+  } else if (/Android/.test(navigator.userAgent) && $('#apkRow')) $('#apkRow').hidden = false;
 
   // ── 시작 ──
   renderChips();

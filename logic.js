@@ -61,6 +61,12 @@
     return 2 * R * Math.asin(Math.min(1, Math.sqrt(s)));
   }
   function fmtDist(m) { return m < 1000 ? Math.round(m) + 'm' : (m / 1000).toFixed(m < 10000 ? 1 : 0) + 'km'; }
+  /** 받아 둔 해외 도시 이름이면 그 중심(지명 서버를 안 거침). 「도쿄」처럼 앞부분만 적어 여럿이면 null */
+  function cityOf(text, list) {
+    var q = String(text || '').replace(/\s+/g, ''), over = (list || []).filter(function (b) { return b.cc && b.cc !== 'KR'; });
+    var hit = over.filter(function (b) { return b.name === q; }); if (!hit.length && q.length > 1) hit = over.filter(function (b) { return b.name.indexOf(q) === 0; });
+    return hit.length === 1 ? { lat: hit[0].lat, lon: hit[0].lon } : null;
+  }
   function inKorea(p) {
     if (!(p.lat > 33 && p.lat < 38.9 && p.lon > 124.5 && p.lon < 131.95)) return false;
     // v0.5: 네모 안에 들어오던 일본 땅(대마도·이키·규슈·야마구치)은 뺌
@@ -689,7 +695,7 @@
     dedupe: dedupe, confidence: confidence, buildIndex: buildIndex, nearby: nearby, safety: safety,
     evaluate: evaluate, rank: rank, restCombos: restCombos, shouldRequery: shouldRequery, nextRadius: nextRadius, radiusForSpeed: radiusForSpeed, markFeeDoubt: markFeeDoubt,
     OVERPASS_ENDPOINTS: OVERPASS_ENDPOINTS, buildOverpassQuery: buildOverpassQuery, fetchWithFallback: fetchWithFallback,
-    version: '0.5'
+    version: '0.6', cityOf: cityOf
   };
   root.FS = api;
   if (typeof module !== 'undefined') module.exports = api;

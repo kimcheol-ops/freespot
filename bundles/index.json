@@ -641,5 +641,257 @@
    "wash"
   ],
   "cc": "HK"
+ },
+ {
+  "name": "도쿄신주쿠",
+  "lat": 35.691,
+  "lon": 139.702,
+  "radius": 2000,
+  "date": "2026-12-20",
+  "count": 3040,
+  "cats": [
+   "parking",
+   "toilet",
+   "lodging",
+   "water",
+   "convenience",
+   "mart",
+   "food",
+   "cctv",
+   "spot",
+   "wash"
+  ],
+  "cc": "JP"
+ },
+ {
+  "name": "요코하마",
+  "lat": 35.448,
+  "lon": 139.642,
+  "radius": 2000,
+  "date": "2026-12-20",
+  "count": 2419,
+  "cats": [
+   "parking",
+   "toilet",
+   "lodging",
+   "water",
+   "convenience",
+   "mart",
+   "food",
+   "cctv",
+   "spot",
+   "wash"
+  ],
+  "cc": "JP"
+ },
+ {
+  "name": "나고야",
+  "lat": 35.17,
+  "lon": 136.908,
+  "radius": 2000,
+  "date": "2026-12-20",
+  "count": 5135,
+  "cats": [
+   "parking",
+   "toilet",
+   "lodging",
+   "water",
+   "convenience",
+   "mart",
+   "food",
+   "cctv",
+   "spot",
+   "wash"
+  ],
+  "cc": "JP"
+ },
+ {
+  "name": "고베",
+  "lat": 34.6913,
+  "lon": 135.193,
+  "radius": 2000,
+  "date": "2026-12-20",
+  "count": 1833,
+  "cats": [
+   "parking",
+   "toilet",
+   "lodging",
+   "water",
+   "convenience",
+   "mart",
+   "food",
+   "cctv",
+   "spot",
+   "wash"
+  ],
+  "cc": "JP"
+ },
+ {
+  "name": "나라",
+  "lat": 34.683,
+  "lon": 135.829,
+  "radius": 2500,
+  "date": "2026-12-20",
+  "count": 1710,
+  "cats": [
+   "parking",
+   "toilet",
+   "lodging",
+   "water",
+   "convenience",
+   "mart",
+   "food",
+   "cctv",
+   "spot",
+   "wash"
+  ],
+  "cc": "JP"
+ },
+ {
+  "name": "히로시마",
+  "lat": 34.3935,
+  "lon": 132.459,
+  "radius": 2500,
+  "date": "2026-12-20",
+  "count": 2718,
+  "cats": [
+   "parking",
+   "toilet",
+   "lodging",
+   "water",
+   "convenience",
+   "mart",
+   "food",
+   "cctv",
+   "spot",
+   "wash"
+  ],
+  "cc": "JP"
+ },
+ {
+  "name": "가나자와",
+  "lat": 36.566,
+  "lon": 136.66,
+  "radius": 2500,
+  "date": "2026-12-20",
+  "count": 1525,
+  "cats": [
+   "parking",
+   "toilet",
+   "lodging",
+   "water",
+   "convenience",
+   "mart",
+   "food",
+   "cctv",
+   "spot",
+   "wash"
+  ],
+  "cc": "JP"
+ },
+ {
+  "name": "벳푸",
+  "lat": 33.279,
+  "lon": 131.5,
+  "radius": 3000,
+  "date": "2026-12-20",
+  "count": 1917,
+  "cats": [
+   "parking",
+   "toilet",
+   "lodging",
+   "water",
+   "convenience",
+   "mart",
+   "food",
+   "cctv",
+   "spot",
+   "wash"
+  ],
+  "cc": "JP"
+ },
+ {
+  "name": "유후인",
+  "lat": 33.265,
+  "lon": 131.362,
+  "radius": 4000,
+  "date": "2026-12-20",
+  "count": 188,
+  "cats": [
+   "parking",
+   "toilet",
+   "lodging",
+   "water",
+   "convenience",
+   "mart",
+   "food",
+   "cctv",
+   "spot",
+   "wash"
+  ],
+  "cc": "JP"
+ },
+ {
+  "name": "나가사키",
+  "lat": 32.748,
+  "lon": 129.876,
+  "radius": 2500,
+  "date": "2026-12-20",
+  "count": 521,
+  "cats": [
+   "parking",
+   "toilet",
+   "lodging",
+   "water",
+   "convenience",
+   "mart",
+   "food",
+   "cctv",
+   "spot",
+   "wash"
+  ],
+  "cc": "JP"
+ },
+ {
+  "name": "구마모토",
+  "lat": 32.803,
+  "lon": 130.707,
+  "radius": 2500,
+  "date": "2026-12-20",
+  "count": 1081,
+  "cats": [
+   "parking",
+   "toilet",
+   "lodging",
+   "water",
+   "convenience",
+   "mart",
+   "food",
+   "cctv",
+   "spot",
+   "wash"
+  ],
+  "cc": "JP"
+ },
+ {
+  "name": "가고시마",
+  "lat": 31.593,
+  "lon": 130.556,
+  "radius": 2500,
+  "date": "2026-12-20",
+  "count": 1765,
+  "cats": [
+   "parking",
+   "toilet",
+   "lodging",
+   "water",
+   "convenience",
+   "mart",
+   "food",
+   "cctv",
+   "spot",
+   "wash"
+  ],
+  "cc": "JP"
  }
 ]

@@ -7,8 +7,8 @@
 <title>쉼표지도 — 무료 주차·화장실·쉼터 찾기</title>
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
-<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" crossorigin="">
-<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="lib/leaflet.css">
+<link rel="stylesheet" href="style.css?v=0.6">
 </head>
 <body>
 <header id="top">
@@ -50,6 +50,8 @@
   <label><input type="checkbox" id="optStrict"> 무료만: '요금 모름'도 빼기</label>
   <label><input type="checkbox" id="optCctv" checked> 지도에 CCTV 보이기</label>
   <label><input type="checkbox" id="optWalk"> 걷는 중(가까운 곳 우선)</label>
+  <label id="autoRow" hidden><input type="checkbox" id="optAuto"> 휴대폰을 켜면 알림 띄우기(누르면 바로 열림)</label>
+  <p id="apkRow" hidden><a class="btnlink" href="download/freespot.apk">안드로이드 앱 설치 파일 받기</a></p>
   <h4>한국 공공데이터 넣기 (CSV)</h4>
   <p class="small">공공데이터포털에서 받은 <b>전국공중화장실표준데이터 · 전국주차장정보표준데이터 · 전국CCTV표준데이터 · 캠핑장/휴양림</b> CSV를 고르면 이 휴대폰 안에만 저장됩니다.</p>
   <input type="file" id="csvFile" accept=".csv,text/csv" multiple>
@@ -65,10 +67,10 @@
   <form method="dialog"><button class="close">닫기</button></form>
 </dialog>
 
-<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
-<script src="logic.js"></script>
-<script src="rest.js"></script>
-<script src="world.js"></script>
-<script src="app.js"></script>
+<script src="lib/leaflet.js"></script>
+<script src="logic.js?v=0.6"></script>
+<script src="rest.js?v=0.6"></script>
+<script src="world.js?v=0.6"></script>
+<script src="app.js?v=0.6"></script>
 </body>
 </html>
