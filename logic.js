@@ -14,6 +14,8 @@
     convenience: { ko: '편의점',   icon: '편', color: '#0891b2' },
     mart:        { ko: '대형마트', icon: '마', color: '#be123c' },
     food:        { ko: '음식',     icon: '식', color: '#ea580c' },
+    spot:        { ko: '풍경·쉴 곳', icon: '쉼', color: '#4d7c0f' },
+    wash:        { ko: '씻을 곳',  icon: '浴', color: '#0369a1' },
     cctv:        { ko: 'CCTV',     icon: '◉',  color: '#475569' }
   };
 
@@ -23,7 +25,7 @@
 
   // 처음 설계값(v0.1). 시뮬레이션 보정 결과는 아래 PARAMS 에 덮어씀(docs/04_테스트_보고서.md).
   var PARAMS_V01 = {
-    dedupRadius: { parking: 60, toilet: 25, lodging: 60, water: 15, convenience: 30, mart: 80, food: 25, cctv: 8 },
+    dedupRadius: { parking: 60, toilet: 25, lodging: 60, water: 15, convenience: 30, mart: 80, food: 25, cctv: 8, spot: 50, wash: 20 },
     nameSimThreshold: 0.6,
     nearRatio: 0.35,
     radiusSteps: [800, 2000, 5000, 15000],
@@ -43,7 +45,7 @@
   function cloneParams(p) { return JSON.parse(JSON.stringify(p)); }
   // v0.2 보정값: 2026-12-17 시뮬레이션 격자 탐색 122조합(tests/sim_results.json), 처음 보는 세계에서 재검증
   var PARAMS = cloneParams(PARAMS_V01);
-  PARAMS.dedupRadius = { parking: 120, toilet: 50, lodging: 120, water: 30, convenience: 60, mart: 160, food: 50, cctv: 16 };
+  PARAMS.dedupRadius = { parking: 120, toilet: 50, lodging: 120, water: 30, convenience: 60, mart: 160, food: 50, cctv: 16, spot: 100, wash: 40 };
   PARAMS.nameSimThreshold = 0.45; PARAMS.nearRatio = 0.25;
   PARAMS.weights.open = 0.5; PARAMS.comboToiletRadius = 450;
   PARAMS.urgentDist = 2; PARAMS.safeDist = 1.5; PARAMS.doubtShare = 0.35;
@@ -171,6 +173,15 @@
     else if (t.shop === 'convenience') cat = 'convenience';
     else if (/^(supermarket|department_store|wholesale|mall)$/.test(t.shop || '')) { cat = 'mart'; sub = t.shop; }
     else if (/^(restaurant|fast_food|cafe|food_court)$/.test(t.amenity || '')) { cat = 'food'; sub = t.amenity; }
+    // v0.4 풍경·쉴 곳 / 씻을 곳 (국립공원처럼 넓은 면은 가운데 점이 산속이라 뺌)
+    else if (t.tourism === 'viewpoint') { cat = 'spot'; sub = 'viewpoint'; }
+    else if (t.natural === 'beach') { cat = 'spot'; sub = 'beach'; }
+    else if (t.amenity === 'library') { cat = 'spot'; sub = 'library'; }
+    else if (/^(museum|gallery)$/.test(t.tourism || '')) { cat = 'spot'; sub = 'museum'; }
+    else if (/^(park|garden)$/.test(t.leisure || '')) { cat = 'spot'; sub = t.leisure; }
+    else if (t.amenity === 'place_of_worship' && t.religion === 'buddhist') { cat = 'spot'; sub = 'temple'; }
+    else if (/^(public_bath|shower)$/.test(t.amenity || '')) { cat = 'wash'; sub = t.amenity; }
+    else if (t.shop === 'laundry') { cat = 'wash'; sub = 'laundry'; }
     if (!cat) return null;
     if (cat === 'parking' && (t.parking === 'garage_boxes' || t.access === 'no')) { /* 개인 차고는 비공개로 */ }
 
@@ -185,6 +196,8 @@
     if (/^(food|convenience|mart|cctv)$/.test(cat)) fee = 'na';
     if (fee === 'unknown' && cat === 'lodging' && /^(shelter|wilderness_hut)$/.test(sub)) { fee = 'free'; inferred = true; }
     if (fee === 'unknown' && cat === 'water') { fee = 'free'; inferred = true; }
+    if (fee === 'unknown' && cat === 'spot' && /^(viewpoint|beach|park|library)$/.test(sub)) { fee = 'free'; inferred = true; }
+    if (fee === 'unknown' && cat === 'wash' && /^(public_bath|laundry)$/.test(sub)) { fee = 'paid'; inferred = true; }
     // 출입
     var a = String(t.access || '').toLowerCase(), access = 'unknown';
     if (a === 'yes' || a === 'permissive' || a === 'public') access = 'public';
@@ -545,6 +558,8 @@
     convenience: ['nwr["shop"="convenience"]'],
     mart: ['nwr["shop"~"^(supermarket|department_store|wholesale|mall)$"]'],
     food: ['nwr["amenity"~"^(restaurant|fast_food|cafe|food_court)$"]'],
+    spot: ['nwr["tourism"="viewpoint"]', 'nwr["tourism"~"^(museum|gallery)$"]["name"]', 'nwr["leisure"~"^(park|garden)$"]["name"]', 'nwr["natural"="beach"]', 'nwr["amenity"="library"]', 'nwr["amenity"="place_of_worship"]["religion"="buddhist"]["name"]'],
+    wash: ['nwr["amenity"~"^(public_bath|shower)$"]', 'nwr["shop"="laundry"]'],
     cctv: ['node["man_made"="surveillance"]']
   };
   function buildOverpassQuery(p, radius, cats) {
@@ -617,6 +632,8 @@
     { re: /대형마트|마트|슈퍼|하나로|supermarket/gi, cat: 'mart' },
     { re: /식당|밥집?|맛집|음식|카페|커피|국밥|restaurant|cafe/gi, cat: 'food' },
     { re: /식수|약수터?|물 ?마실|음수대|drinking water/gi, cat: 'water' },
+    { re: /물멍|별멍|산책|노을|야경|풍경|볼거리|구경|쉴 ?곳|전망대/g, cat: 'spot' },
+    { re: /목욕탕|사우나|찜질방|샤워장?|빨래방|씻을 ?곳/g, cat: 'wash' },
     { re: /24시간?|밤새|24h/gi, flag: 'open24' },
     { re: /휠체어|장애인|wheelchair/gi, flag: 'wheelchair' },
     { re: /지금 ?열린|열려 ?있는|영업 ?중/g, flag: 'openNow' },
@@ -667,7 +684,7 @@
     dedupe: dedupe, confidence: confidence, buildIndex: buildIndex, nearby: nearby, safety: safety,
     evaluate: evaluate, rank: rank, restCombos: restCombos, shouldRequery: shouldRequery, nextRadius: nextRadius, radiusForSpeed: radiusForSpeed, markFeeDoubt: markFeeDoubt,
     OVERPASS_ENDPOINTS: OVERPASS_ENDPOINTS, buildOverpassQuery: buildOverpassQuery, fetchWithFallback: fetchWithFallback,
-    version: '0.2'
+    version: '0.4'
   };
   root.FS = api;
   if (typeof module !== 'undefined') module.exports = api;

@@ -24,6 +24,7 @@
 
 <div id="map" aria-label="지도"></div>
 <button id="btnHere" hidden>이 지역에서 다시 찾기</button>
+<button id="btnCourseOff" hidden>코스 지우기</button>
 <div id="toast" role="status" aria-live="polite"></div>
 
 <section id="sheet" aria-label="결과 목록">
@@ -34,6 +35,13 @@
 </section>
 
 <dialog id="detail"><div id="detailBody"></div><form method="dialog"><button class="close">닫기</button></form></dialog>
+
+<dialog id="today" aria-labelledby="todayTitle">
+  <h3 id="todayTitle">오늘 쉼</h3>
+  <div id="todayTabs" class="pick"></div>
+  <div id="todayBody"></div>
+  <form method="dialog"><button class="close">닫기</button></form>
+</dialog>
 
 <dialog id="menu">
   <h3>설정·자료</h3>
@@ -48,13 +56,18 @@
   <div id="importLog" class="small"></div>
   <h4>내 제보</h4>
   <p class="small" id="reportCount"></p>
+  <h4>내 기록 백업</h4>
+  <p class="small">아낀 돈·일기·즐겨찾기는 이 휴대폰에만 있습니다. 가끔 파일로 저장해 두세요.</p>
+  <div class="row"><button id="btnBackup" type="button">파일로 저장</button><label class="btnlike">되돌리기<input type="file" id="restoreFile" accept=".json,application/json" hidden></label></div>
+  <h4>저장된 지도 자료</h4>
   <button id="btnClearCache" type="button">저장된 자료 지우기</button>
-  <p class="small">지도 © OpenStreetMap 기여자 · 장소 자료 OpenStreetMap(ODbL) · 공공데이터포털(공공누리) · 내 위치는 서버로 보내지 않습니다.</p>
+  <p class="small">지도 © OpenStreetMap 기여자 · 장소 자료 OpenStreetMap(ODbL) · 공공데이터포털(공공누리) · 날씨 Open-Meteo(CC BY 4.0). 쉼표지도 서버는 없습니다. 주변을 찾을 때 찾는 자리의 좌표와 검색한 지명이 공개 지도 서버로, 날씨를 볼 때 약 10km 단위 좌표가 날씨 서버로 갑니다.</p>
   <form method="dialog"><button class="close">닫기</button></form>
 </dialog>
 
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
 <script src="logic.js"></script>
+<script src="rest.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

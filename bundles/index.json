@@ -4,63 +4,159 @@
   "lat": 37.3807,
   "lon": 128.6608,
   "radius": 6000,
-  "date": "2026-12-17",
-  "count": 83
+  "date": "2026-12-20",
+  "count": 93,
+  "cats": [
+   "parking",
+   "toilet",
+   "lodging",
+   "water",
+   "convenience",
+   "mart",
+   "food",
+   "cctv",
+   "spot",
+   "wash"
+  ]
  },
  {
   "name": "신안증도",
   "lat": 34.996,
   "lon": 126.153,
   "radius": 6000,
-  "date": "2026-12-17",
-  "count": 31
+  "date": "2026-12-20",
+  "count": 37,
+  "cats": [
+   "parking",
+   "toilet",
+   "lodging",
+   "water",
+   "convenience",
+   "mart",
+   "food",
+   "cctv",
+   "spot",
+   "wash"
+  ]
  },
  {
   "name": "강릉경포",
   "lat": 37.8055,
   "lon": 128.908,
   "radius": 4000,
-  "date": "2026-12-17",
-  "count": 263
+  "date": "2026-12-20",
+  "count": 299,
+  "cats": [
+   "parking",
+   "toilet",
+   "lodging",
+   "water",
+   "convenience",
+   "mart",
+   "food",
+   "cctv",
+   "spot",
+   "wash"
+  ]
  },
  {
   "name": "속초",
   "lat": 38.207,
   "lon": 128.5918,
   "radius": 5000,
-  "date": "2026-12-17",
-  "count": 566
+  "date": "2026-12-20",
+  "count": 609,
+  "cats": [
+   "parking",
+   "toilet",
+   "lodging",
+   "water",
+   "convenience",
+   "mart",
+   "food",
+   "cctv",
+   "spot",
+   "wash"
+  ]
  },
  {
   "name": "제주성산",
   "lat": 33.458,
   "lon": 126.942,
   "radius": 6000,
-  "date": "2026-12-17",
-  "count": 744
+  "date": "2026-12-20",
+  "count": 784,
+  "cats": [
+   "parking",
+   "toilet",
+   "lodging",
+   "water",
+   "convenience",
+   "mart",
+   "food",
+   "cctv",
+   "spot",
+   "wash"
+  ]
  },
  {
   "name": "전주한옥마을",
   "lat": 35.815,
   "lon": 127.153,
   "radius": 3000,
-  "date": "2026-12-17",
-  "count": 541
+  "date": "2026-12-20",
+  "count": 621,
+  "cats": [
+   "parking",
+   "toilet",
+   "lodging",
+   "water",
+   "convenience",
+   "mart",
+   "food",
+   "cctv",
+   "spot",
+   "wash"
+  ]
  },
  {
   "name": "부산해운대",
   "lat": 35.1587,
   "lon": 129.1604,
   "radius": 3000,
-  "date": "2026-12-17",
-  "count": 538
+  "date": "2026-12-20",
+  "count": 628,
+  "cats": [
+   "parking",
+   "toilet",
+   "lodging",
+   "water",
+   "convenience",
+   "mart",
+   "food",
+   "cctv",
+   "spot",
+   "wash"
+  ]
  },
  {
   "name": "태안만리포",
   "lat": 36.787,
   "lon": 126.143,
   "radius": 6000,
-  "date": "2026-12-17",
-  "count": 41
+  "date": "2026-12-20",
+  "count": 55,
+  "cats": [
+   "parking",
+   "toilet",
+   "lodging",
+   "water",
+   "convenience",
+   "mart",
+   "food",
+   "cctv",
+   "spot",
+   "wash"
+  ]
  }
 ]

@@ -61,4 +61,26 @@ dialog label{display:block;padding:6px 0;font-size:15px}
 .go2{display:flex;gap:6px;margin:-4px 0 8px}.go2 button{flex:1;padding:8px;border-radius:10px;border:1px solid var(--line);background:#fff;font-size:14px}
 .favs{list-style:none;margin:0;padding:0;max-height:160px;overflow:auto}.favs li{padding:7px 4px;border-bottom:1px solid var(--line);font-size:14px;cursor:pointer}
 .combo{font-size:13px;color:#0f766e}
+/* v0.4 오늘 쉼 */
+.chip.today{border-color:#4d7c0f;color:#3f6212;font-weight:700}
+.pick{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0}
+.wx{padding:10px 12px;border-radius:10px;background:#f1f5f9;margin:8px 0;font-size:14px;line-height:1.5}
+.wx.good{background:#ecfdf5;color:#065f46}.wx.care{background:#fef3c7;color:#78350f}.wx.bad{background:#fee2e2;color:#7f1d1d}
+.cost{font-weight:600;margin:12px 0 4px}
+.steps{list-style:none;margin:0;padding:0}.steps li{display:flex;gap:12px;padding:10px 2px;border-top:1px solid var(--line);cursor:pointer}
+.steps time{flex:none;width:44px;font-weight:700;color:var(--teal)}
+.warnline{margin:6px 0;font-size:14px;color:#92400e}
+.pin.stop{width:34px;height:34px;background:var(--teal);font-size:15px}
+#btnCourseOff{position:fixed;right:12px;bottom:calc(42vh + 12px);z-index:999;border:0;border-radius:999px;padding:8px 14px;background:#fff;box-shadow:0 2px 8px rgba(0,0,0,.2);font-size:14px}
+.big{font-size:32px;font-weight:700;color:var(--teal);margin:12px 0 0}
+.row{display:flex;gap:6px;align-items:stretch;margin:6px 0}
+.row button,.btnlike{border:0;border-radius:10px;background:var(--teal);color:#fff;padding:10px 16px;font-size:15px;flex:none}
+dialog .btnlike{display:inline-block;background:#e5e7eb;color:var(--ink);padding:10px 16px}
+#today input,#today textarea,#today select{width:100%;min-width:0;font:inherit;font-size:16px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:#fff;color:var(--ink)}
+.logs{list-style:none;margin:10px 0;padding:0}.logs li{display:flex;gap:8px;align-items:center;padding:8px 0;border-top:1px solid var(--line);font-size:14px}
+.logs span{flex:1;min-width:0;overflow-wrap:anywhere}.logs button{border:0;background:none;font-size:18px;color:var(--mute);padding:6px 10px}
+.tips{margin:4px 0;padding-left:18px;font-size:14px;line-height:1.55}
+#list li.rule{display:block;background:#fef3c7;color:#78350f;font-size:13.5px;cursor:default}
+.rule button{border:0;background:none;padding:0;color:inherit;font:inherit;font-weight:700;text-decoration:underline}
+@media (min-width:900px){#btnCourseOff{bottom:24px}}
 @media (min-width:900px){#sheet{left:12px;right:auto;width:400px;top:150px;height:auto;bottom:12px;border-radius:16px}#sheet.low,#sheet.tall{height:auto}#toast{bottom:40px}}
