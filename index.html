@@ -61,13 +61,14 @@
   <div class="row"><button id="btnBackup" type="button">파일로 저장</button><label class="btnlike">되돌리기<input type="file" id="restoreFile" accept=".json,application/json" hidden></label></div>
   <h4>저장된 지도 자료</h4>
   <button id="btnClearCache" type="button">저장된 자료 지우기</button>
-  <p class="small">지도 © OpenStreetMap 기여자 · 장소 자료 OpenStreetMap(ODbL) · 공공데이터포털(공공누리) · 날씨 Open-Meteo(CC BY 4.0). 쉼표지도 서버는 없습니다. 주변을 찾을 때 찾는 자리의 좌표와 검색한 지명이 공개 지도 서버로, 날씨를 볼 때 약 10km 단위 좌표가 날씨 서버로 갑니다.</p>
+  <p class="small">지도 © OpenStreetMap 기여자 · 장소 자료 OpenStreetMap(ODbL) · 공공데이터포털(공공누리) · 날씨 Open-Meteo(CC BY 4.0). 쉼표지도 서버는 없습니다. 주변을 찾을 때 찾는 자리의 좌표와 검색한 지명이 공개 지도 서버로, 날씨를 볼 때 약 10km 단위 좌표가 날씨 서버로, 쉼 코스와 자차 시간을 볼 때 들를 곳의 좌표가 길찾기 서버(OSRM·FOSSGIS)로 갑니다. 주차장 요금은 전국주차장정보표준데이터(2026년), 공항은 OurAirports 자료입니다.</p>
   <form method="dialog"><button class="close">닫기</button></form>
 </dialog>
 
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" crossorigin=""></script>
 <script src="logic.js"></script>
 <script src="rest.js"></script>
+<script src="world.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

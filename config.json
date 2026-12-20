@@ -1,0 +1,6 @@
+{
+ "설명": "무료 공개 서버 주소. 서버가 바뀌거나 사용자가 늘면 여기만 고치면 됩니다(빈 값이면 그 기능을 끔).",
+ "routeFoot": "https://routing.openstreetmap.de/routed-foot/route/v1/foot/",
+ "routeCar": "https://routing.openstreetmap.de/routed-car/route/v1/driving/",
+ "rates": "https://open.er-api.com/v6/latest/KRW"
+}

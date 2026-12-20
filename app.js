@@ -10,6 +10,9 @@
     rest: ['parking', 'toilet', 'convenience', 'mart', 'water'],
     safe: ['parking', 'toilet', 'convenience', 'lodging']
   };
+  var W5 = window.FSWorld, airports = null, apJob = null;
+  function getAirports() { return apJob = apJob || fetch('data/airports.json').then(function (r) { if (!r.ok) throw 0; return r.json(); }).then(function (a) { return airports = a; }).catch(function () { apJob = null; return null; }); }
+  var cfgJob = fetch('config.json', { cache: 'no-cache' }).then(function (r) { return r.ok ? r.json() : {}; }).catch(function () { return {}; });
   var st = {
     pos: null, mode: 'basic', cats: MODE_CATS.basic.slice(), items: [], cctvIdx: null,
     lastQuery: null, follow: false, busy: false, endpointStart: 0, reports: {}
@@ -34,7 +37,27 @@
   function cellOf(p) { return Math.floor(p.lat * 10) + '_' + Math.floor(p.lon * 10); }
   function idb(store, mode, fn) { return dbp.then(function (d) { if (!d) return null; return new Promise(function (res, rej) {
     var tx = d.transaction(store, mode), os = tx.objectStore(store), out = fn(os); tx.oncomplete = function () { res(out && out.result !== undefined ? out.result : out); }; tx.onerror = function () { rej(tx.error); }; }); }); }
-  function krInBox(p, R) {
+  // v0.5 전국주차장정보표준데이터(앱에 들어 있음, 0.25도 칸). 칸 순서는 tools/make_data.py COLS 와 같아야 함
+  var PK_COLS = ['주차장명', '주차장구분', '주차장유형', '소재지도로명주소', '주차구획수', '평일운영시작시각', '평일운영종료시각', '토요일운영시작시각', '토요일운영종료시각',
+    '공휴일운영시작시각', '공휴일운영종료시각', '요금정보', '주차기본요금', '관리기관명', '전화번호', '위도', '경도', '데이터기준일자'];
+  var pkIdx = null, pkCells = {};
+  function krParking(p, R) {
+    if (!FS.inKorea(p)) return Promise.resolve([]);
+    pkIdx = pkIdx || fetch('data/kr/parking/index.json', { cache: 'no-cache' }).then(function (r) { if (!r.ok) throw 0; return r.json(); }).catch(function () { pkIdx = null; return { cells: [] }; });
+    return pkIdx.then(function (ix) {
+      var dLat = R / 111000, dLon = R / (111000 * Math.cos(p.lat * Math.PI / 180)), jobs = [];
+      for (var a = Math.floor((p.lat - dLat) * 4); a <= Math.floor((p.lat + dLat) * 4); a++)
+        for (var b = Math.floor((p.lon - dLon) * 4); b <= Math.floor((p.lon + dLon) * 4); b++) (function (k) {
+          if (ix.cells.indexOf(k) < 0) return;
+          jobs.push(pkCells[k] || (pkCells[k] = fetch('data/kr/parking/' + k + '.json?v=' + ix.date).then(function (r) { if (!r.ok) throw 0; return r.json(); }).then(function (rows) {
+            return rows.map(function (row, i) { var o = {}; PK_COLS.forEach(function (c, j) { o[c] = String(row[j]); }); return FS.fromKrRow('parking', o, k + ':' + i); }).filter(Boolean);
+          }).catch(function () { delete pkCells[k]; return []; })));
+        })(a + '_' + b);
+      return Promise.all(jobs).then(function (xs) { return [].concat.apply([], xs).filter(function (it) { return FS.haversine(p, it) <= R; }); });
+    });
+  }
+  function krInBox(p, R) { return Promise.all([krStored(p, R), krParking(p, R)]).then(function (r) { return r[0].concat(r[1]); }); }
+  function krStored(p, R) {
     var dLat = R / 111000, dLon = R / (111000 * Math.cos(p.lat * Math.PI / 180));
     return dbp.then(function (d) { if (!d) return []; return new Promise(function (res) {
       var out = [], idx = d.transaction('kr').objectStore('kr').index('g'), cells = [], left;
@@ -181,7 +204,7 @@
   st.seq = 0;
   function search(p, opts) {
     opts = opts || {};
-    var my = ++st.seq; st.pos = p;
+    var my = ++st.seq; st.pos = p; if (!FS.inKorea(p)) getAirports();
     var R = opts.radius || FS.PARAMS.radiusSteps[st.mode === 'rest' ? 2 : st.mode === 'urgent' ? 0 : 1];
     var cats = st.cats.slice(); if (st.mode === 'rest') MODE_CATS.rest.forEach(function (c) { if (cats.indexOf(c) < 0) cats.push(c); });
     $('#summary').textContent = '찾는 중… (반경 ' + FS.fmtDist(R) + ')'; $('#sheet').classList.add('loading'); $('#btnHere').hidden = true; $('#speed').textContent = '';
@@ -231,7 +254,7 @@
     alpine_hut: '산장', wilderness_hut: '무인 대피소', shelter: '쉼터·정자', apartment: '숙소', supermarket: '슈퍼마켓', department_store: '백화점',
     wholesale: '창고형 마트', mall: '쇼핑몰', restaurant: '식당', fast_food: '패스트푸드', cafe: '카페', food_court: '푸드코트' };
   function subKo(s) { return SUB_KO[s] || s; }
-  function title(it) { return it.name || (FS.CATS[it.cat].ko + (it.sub ? ' · ' + subKo(it.sub) : '')); }
+  function title(it) { return it.name ? it.name + (it.extra && it.extra.en && !/[가-힣]/.test(it.name) ? ' (' + it.extra.en + ')' : '') : (FS.CATS[it.cat].ko + (it.sub ? ' · ' + subKo(it.sub) : '')); }
 
   function render(fit) {
     layer.clearLayers(); cctvLayer.clearLayers();
@@ -278,7 +301,7 @@
     var links = kr
       ? '<a target="_blank" rel="noopener" href="https://map.kakao.com/link/to/' + nm + ',' + it.lat + ',' + it.lon + '">카카오맵 길찾기</a>' +
         '<a target="_blank" rel="noopener" href="https://map.naver.com/p/directions/-/' + it.lon + ',' + it.lat + ',' + nm + ',,/-/car">네이버 길찾기</a>'
-      : '';
+      : W5.countryAt(it, airports) === 'CN' ? '<a target="_blank" rel="noopener" href="https://uri.amap.com/marker?position=' + it.lon + ',' + it.lat + '&name=' + nm + '&coordinate=wgs84&callnative=1">가오더 지도(Amap)</a>' : '';
     links += '<a target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&destination=' + it.lat + ',' + it.lon + '">구글 길찾기</a>';
     var kv = [['분류', c.ko + (it.sub ? ' (' + subKo(it.sub) + ')' : '')], ['요금', FS.FEE_KO[it.fee] + (it.feeInferred ? ' (추정)' : '') + (it.feeText ? ' · ' + it.feeText : '')],
       ['운영', FS.OWNER_KO[it.owner] || '모름'], ['출입', FS.ACCESS_KO[it.access] || '모름'], ['시간', it.hours || '모름'],
@@ -454,10 +477,10 @@
     if (!$('#today').open) $('#today').showModal();
     drawToday();
   }
-  var TABS = [['course', '쉼 코스'], ['save', '아낀 돈'], ['diary', '한 줄 일기'], ['safe', '안심']];
+  var TABS = [['course', '쉼 코스'], ['trip', '떠나기'], ['save', '아낀 돈'], ['diary', '한 줄 일기'], ['safe', '안심']];
   function drawToday() {
     $('#todayTabs').innerHTML = TABS.map(function (t) { return '<button type="button" class="chip" data-tab="' + t[0] + '" aria-pressed="' + (td.tab === t[0]) + '">' + t[1] + '</button>'; }).join('');
-    ({ course: drawCourse, save: drawSave, diary: drawDiary, safe: drawSafe })[td.tab]();
+    ({ course: drawCourse, trip: drawTrip, save: drawSave, diary: drawDiary, safe: drawSafe })[td.tab]();
     $('#today').scrollTop = 0;
   }
   $('#todayTabs').onclick = function (ev) { var b = ev.target.closest('[data-tab]'); if (b) { td.tab = b.dataset.tab; drawToday(); } };
@@ -498,32 +521,95 @@
       if (my !== td.seq || !$('#course')) return;
       td.at = p; td.course = R4.planCourse(r[0], p, td.mood, { way: td.way, now: new Date(), skip: td.skip, sunset: r[1] && r[1].sunset });
       showCourse();
+      if (td.course) routeCourse(p, td.course).then(function (ok) { if (!ok || my !== td.seq || !$('#course')) return; td.course.warns = R4.courseWarns(td.course.stops, r[1] && r[1].sunset); showCourse(); });
     }).catch(function () { if (my === td.seq && $('#course')) $('#course').innerHTML = '<p>자료를 받지 못했습니다. 잠시 뒤 다시 눌러 주세요.</p>'; });
+  }
+  // 실제 길(OSRM 공개 서버, 초당 1회 약속). 안 되면 직선거리 어림값을 그대로 씀
+  var lastRoute = 0;
+  function osrm(way, pts) {
+    return cfgJob.then(function (c) {
+      var base = way === 'car' ? c.routeCar : c.routeFoot; if (!base) return null;
+      var w = Math.max(0, 1100 - (Date.now() - lastRoute)); lastRoute = Date.now() + w;
+      return wait(w).then(function () { var ac = new AbortController(); setTimeout(function () { ac.abort(); }, 12000);
+        return fetch(base + pts.map(function (q) { return q.lon.toFixed(5) + ',' + q.lat.toFixed(5); }).join(';') + '?overview=simplified&geometries=geojson', { signal: ac.signal }); })
+        .then(function (r) { return r.ok ? r.json() : null; }).then(function (j) { return j && j.code === 'Ok' && j.routes[0] || null; });
+    }).catch(function () { return null; });
+  }
+  function routeCourse(p, c) {
+    return osrm(c.way, [p].concat(c.stops.map(function (x) { return x.it; }), [p])).then(function (r) {
+      if (!r || !W5.applyLegs(c, r.legs.map(function (l) { return l.duration; }), R4.STAY)) return false;
+      c.line = r.geometry.coordinates.map(function (q) { return [q[1], q[0]]; }); return true;
+    });
   }
   function showCourse() {
     var c = td.course;
     if (!c) { $('#course').innerHTML = '<p>이 근처에서는 지금 열려 있고 어울리는 곳을 찾지 못했습니다. 다른 마음을 고르거나 ' + (td.way === 'walk' ? '「차로」를 눌러' : '지도를 옮겨') + ' 보세요.</p>'; return; }
     $('#course').innerHTML = '<p class="cost">' + (c.costKnown ? (c.way === 'car' ? '입장·주차 무료(추정 포함)' : '입장 무료(추정 포함)') : '요금을 모르는 곳이 있어요. 가기 전에 확인하세요') + ' · 약 ' + Math.floor(c.minutes / 60) + '시간 ' + (c.minutes % 60) + '분</p><ol class="steps">' +
       c.stops.map(function (x, i) {
-        var sub = [x.kind === 'meal' ? (x.it.cat === 'convenience' ? '간단한 한 끼' : '한 끼') : subKo(x.it.sub), FS.travelText(x.d)];
+        var sub = [x.kind === 'meal' ? (x.it.cat === 'convenience' ? '간단한 한 끼' : '한 끼') : subKo(x.it.sub), x.min ? (c.way === 'car' ? '차로 ' : '걸어서 ') + x.min + '분' : FS.travelText(x.d)];
         if (x.kind === 'spot' && !x.it.hours && /^(library|museum)$/.test(x.it.sub)) sub.push('여는 시간 확인 필요');
         if (x.parking) sub.push((x.parking.it.fee === 'free' ? '무료 주차 ' : '주차(요금 모름) ') + FS.fmtDist(x.parking.d));
         if (x.toilet) sub.push('화장실 ' + FS.fmtDist(x.toilet.d));
         return '<li data-s="' + i + '"><time>' + clock(x.at) + '</time><div><b>' + esc(title(x.it)) + '</b><div class="small">' + esc(sub.join(' · ')) + '</div></div></li>';
-      }).join('') + '</ol><p class="small">돌아오면 ' + clock(c.end) + '쯤. 한 곳에 50분, 한 끼에 30분으로 잡은 어림값입니다. 이동 시간은 직선거리로 계산해서 물이나 산을 돌아가면 더 걸립니다.</p>' +
+      }).join('') + '</ol><p class="small">돌아오면 ' + clock(c.end) + '쯤. 한 곳에 50분, 한 끼에 30분으로 잡은 어림값입니다. ' + (c.real ? '이동 시간은 실제 길로 계산했습니다(막힘은 빼고).' : '이동 시간은 직선거리로 계산해서 물이나 산을 돌아가면 더 걸립니다.') + '</p>' +
       c.warns.map(function (w) { return '<p class="warnline">' + esc(w) + '</p>'; }).join('') +
       '<div class="go2"><button type="button" data-do="map">지도에서 보기</button>' + (c.choices > 1 ? '<button type="button" data-do="next">다른 코스</button>' : '') + '</div>';
   }
   function courseOnMap() {
     var c = td.course; courseLayer.clearLayers();
     var pts = [[td.at.lat, td.at.lon]].concat(c.stops.map(function (x) { return [x.it.lat, x.it.lon]; }));
-    L.polyline(pts, { color: '#0f766e', weight: 4, dashArray: '6 8' }).addTo(courseLayer);
+    L.polyline(c.line || pts, { color: '#0f766e', weight: 4, dashArray: '6 8' }).addTo(courseLayer);
     c.stops.forEach(function (x, i) { L.marker([x.it.lat, x.it.lon], { zIndexOffset: 1000, title: title(x.it), icon: L.divIcon({ className: '', iconSize: [34, 34], html: '<div class="pin stop">' + (i + 1) + '</div>' }) }).on('click', function () { stopDetail(x); }).addTo(courseLayer); });
     $('#today').close(); map.fitBounds(L.latLngBounds(pts), { paddingTopLeft: [30, 160], paddingBottomRight: [30, window.innerHeight * 0.45], maxZoom: 17 });
     $('#btnCourseOff').hidden = false;
   }
   $('#btnCourseOff').onclick = function () { courseLayer.clearLayers(); this.hidden = true; };
   function stopDetail(x) { showDetail({ it: x.it, d: x.d, why: [], toilet: x.toilet, safety: FS.safety(x.it, st.cctvIdx) }); }
+
+  // ── 떠나기(v0.5): 자차 · 배 · 비행기 견주기 + 나라 정보 ──
+  var DESTS = ['제주', '후쿠오카', '오사카', '타이베이', '다낭', '방콕', '싱가포르', '칭다오'];
+  function drawTrip() {
+    $('#todayBody').innerHTML = '<form id="tripForm"><input id="tpFrom" placeholder="출발 (비우면 지금 지도 위치)" aria-label="출발" value="' + esc(td.tpFrom || '') + '"><div class="row"><input id="tpTo" placeholder="어디로 떠날까요?" aria-label="도착" value="' + esc(td.tpTo || '') + '"><button type="submit">알아보기</button></div></form><div class="pick">' +
+      DESTS.map(function (x) { return '<button type="button" class="chip" data-dest="' + x + '">' + x + '</button>'; }).join('') + '</div><div id="trip">' + (td.tripHtml || '<p class="small">자차, 배, 비행기로 가는 길과 그 나라에서 필요한 정보를 한 번에 보여 줍니다.</p>') + '</div>';
+  }
+  function runTrip() {
+    var to = $('#tpTo').value.trim(), from = $('#tpFrom').value.trim(); if (!to) return toast('어디로 갈지 적어 주세요');
+    td.tpTo = to; td.tpFrom = from; td.tripHtml = ''; var my = ++td.seq; $('#trip').innerHTML = '<p class="small">가는 길을 찾는 중…</p>';
+    function say(h) { if (my === td.seq && $('#trip')) { td.tripHtml = h; $('#trip').innerHTML = h; } }
+    (from ? geocode(from) : Promise.resolve(st.pos || centerPos())).then(function (a) {
+      if (!a) return say('<p>출발지 “' + esc(from) + '”을(를) 못 찾았습니다.</p>');
+      return Promise.all([geocode(to), getAirports()]).then(function (r) {
+        var b = r[0]; if (!b) return say('<p>“' + esc(to) + '”을(를) 못 찾았습니다.</p>');
+        if (!r[1]) return say('<p>공항 자료를 받지 못했습니다. 잠시 뒤 다시 눌러 주세요.</p>');
+        var t = W5.planTrip(a, b, r[1]); td.trip = { to: b, t: t };
+        var land = t.land && t.to && !(W5.COUNTRIES[t.to] || {}).noDrive && t.d < 1500000;
+        return Promise.all([land ? osrm('car', [a, b]) : null, t.to && t.to !== 'KR' ? loadRates() : null]).then(function (x) { say(tripHtml(t, to, land, x[0], x[1])); });
+      });
+    }).catch(function () { say('<p>지명 검색 서버가 응답하지 않습니다. 잠시 뒤 다시 눌러 주세요.</p>'); });
+  }
+  var ratesJob = null;
+  function loadRates() { return ratesJob = ratesJob || cfgJob.then(function (c) { return c.rates ? fetch(c.rates).then(function (r) { return r.json(); }).then(function (j) { return j.rates; }) : null; }).catch(function () { ratesJob = null; return null; }); }
+  function tripHtml(t, name, land, road, rates) {
+    var h = '<p class="cost">' + esc(name) + '까지 직선 ' + FS.fmtDist(t.d) + '</p><ul class="ways">', hm = W5.hm;
+    if (land) h += '<li><b>자차</b> ' + (road ? '약 ' + hm(Math.round(road.duration / 60)) + ' · ' + FS.fmtDist(road.distance) : '길 시간을 받지 못했습니다') + '<div class="small">막힘은 빼고 계산했습니다.</div></li>';
+    else if (t.from !== t.to || !t.land) h += '<li><b>자차</b> 바다를 건너야 해서 차만으로는 갈 수 없습니다' + (t.ferries.some(function (f) { return f.car === 1 && f.state !== 'stop'; }) ? '. 아래 「차 실을 수 있음」 배를 보세요.' : '.') + '</li>';
+    t.flights.forEach(function (f) { h += '<li><b>비행기</b> ' + f.from.code + ' → ' + f.to.code + ' · 하늘에서 약 ' + hm(f.air) + '<div class="small">집 앞부터 약 ' + hm(Math.round(f.total / 10) * 10) + '(공항 가는 시간과 수속 포함 어림). 직항이 있는지와 값은 검색에서 확인하세요.</div><a class="btnlink" target="_blank" rel="noopener" href="' + f.url + '">항공권 찾아보기</a></li>'; });
+    t.ferries.forEach(function (f) { h += '<li' + (f.state === 'stop' ? ' class="off"' : '') + '><b>배</b> ' + f.from.name + ' → ' + f.to.name + ' · ' + (f.sea ? '바다에서 약 ' + hm(f.sea) : '시간 모름') + (f.car === 1 ? ' · 차 실을 수 있음' : f.car === 0 ? ' · 차는 못 실음' : '') + '<div class="small">' + (f.state === 'ok' ? '운항 확인: ' : f.state === 'stop' ? '' : '지금 운항하는지 선사에 확인하세요. 항로는 공개 지도 자료입니다.') + esc(f.why) + '</div></li>'; });
+    h += '</ul>';
+    var c = W5.COUNTRIES[t.to];
+    if (c && t.to !== 'KR') {
+      h += '<h4>' + c.ko + '에서 알아 둘 것</h4><dl class="kv"><dt>운전</dt><dd>' + c.lic + ' · 차는 ' + c.side + '으로 다님' + (c.licNote ? '. ' + c.licNote : '') + '</dd><dt>긴급전화</dt><dd>' + c.tel.map(function (x) { return x[0] + ' <a href="tel:' + x[1] + '">' + x[1] + '</a>'; }).join(' · ') + '</dd>' +
+        (rates && rates[c.cur] ? '<dt>환율</dt><dd>1만 원 ≈ ' + Math.round(rates[c.cur] * 10000).toLocaleString('ko-KR') + ' ' + c.cur + ' <a class="small" target="_blank" rel="noopener" href="https://www.exchangerate-api.com">Rates By Exchange Rate API</a></dd>' : '') + '</dl>' + (c.note ? '<p class="small">' + c.note + '</p>' : '') +
+        '<h4>보여 주는 말</h4><ul class="phr">' + W5.PHRASES[c.lang].map(function (x, i) { return '<li><span class="small">' + W5.PHRASE_KO[i] + '</span><b lang="' + c.lang + '">' + x + '</b><button type="button" data-say="' + i + '" data-lang="' + c.lang + '" aria-label="소리로 듣기">듣기</button></li>'; }).join('') + '</ul>' +
+        '<p class="small">면허와 긴급번호는 떠나기 전 <a target="_blank" rel="noopener" href="https://www.0404.go.kr">외교부 해외안전여행</a>에서 다시 확인하세요. 영사콜센터 <a href="tel:+82232100404">+82-2-3210-0404</a></p>';
+    }
+    return h + '<div class="go2"><button type="button" data-do="goto">' + esc(name) + ' 주변 화장실·쉴 곳 보기</button></div>';
+  }
+  function speak(i, lang) {
+    if (!window.speechSynthesis) return toast('이 기기는 소리로 읽기가 안 됩니다');
+    var u = new SpeechSynthesisUtterance(W5.PHRASES[lang][i]); u.lang = { ja: 'ja-JP', vi: 'vi-VN', th: 'th-TH', id: 'id-ID', ms: 'ms-MY', en: 'en-US' }[lang] || lang; u.rate = 0.9;
+    speechSynthesis.cancel(); speechSynthesis.speak(u);
+  }
 
   function drawSave() {
     var list = store('fs_saved'), s = R4.savings(list, new Date());
@@ -543,16 +629,17 @@
       '<p class="small">일기는 이 휴대폰에만 저장되고 어디에도 보내지 않습니다. 마음이 많이 힘든 날에는 <a href="tel:109">109</a>에 전화하세요. 24시간 들어 줍니다.</p>';
   }
   function drawSafe() {
-    var kr = FS.inKorea(st.pos || centerPos());
+    var here = st.pos || centerPos(), kr = FS.inKorea(here), cc = W5.COUNTRIES[W5.countryAt(here, airports)];
+    if (!kr && !airports) getAirports().then(function (a) { if (a && td.tab === 'safe' && $('#today').open) drawSafe(); });
     $('#todayBody').innerHTML = '<h4>급할 때</h4><div class="go">' + (kr
       ? '<a href="tel:119">119 구조·구급</a><a href="tel:112">112 경찰</a><a href="tel:1330">1330 여행 안내</a><a href="tel:109">109 마음 상담</a>'
-      : '<a href="tel:+82232100404">영사콜센터</a>') + '</div>' + (kr ? '' : '<p class="small">해외에서는 나라마다 긴급번호가 다릅니다. 도착하면 먼저 확인하세요.</p>') +
+      : (cc ? cc.tel.map(function (x) { return '<a href="tel:' + x[1] + '">' + x[1] + ' ' + x[0] + '</a>'; }).join('') : '') + '<a href="tel:+82232100404">영사콜센터</a>') + '</div>' + (kr ? '' : '<p class="small">' + (cc ? cc.ko + ' 번호로 보여 드립니다. ' : '') + '나라마다 긴급번호가 다르니 도착하면 먼저 확인하세요.</p>') +
       '<h4>믿는 사람에게 알리기</h4><p class="small">지금 위치와 연락할 시각을 담은 글을 만듭니다. 보낼 사람은 직접 고릅니다.</p><div class="row"><select id="sfHour" aria-label="연락할 시각">' +
       [1, 2, 3, 6, 12].map(function (h) { return '<option value="' + h + '">' + h + '시간 뒤까지 연락할게요</option>'; }).join('') + '</select><button type="button" data-do="tell">글 만들기</button></div>' +
-      '<h4>차에서 쉴 때</h4><ul class="tips"><li>공영주차장에서는 텐트·취사·불 피우기를 하지 마세요. 과태료가 1차 30만, 2차 40만, 3차부터 50만 원입니다.</li>' +
+      '<h4>차에서 쉴 때' + (kr ? '' : '(한국 기준)') + '</h4><ul class="tips"><li>공영주차장에서는 텐트·취사·불 피우기를 하지 마세요. 과태료가 1차 30만, 2차 40만, 3차부터 50만 원입니다.</li>' +
       '<li>무료 공영주차장에 한 달 넘게 세워 두면 장기 방치로 과태료를 낼 수 있습니다.</li>' +
       '<li>문을 닫은 차나 텐트 안에서 난로·버너·숯을 쓰지 마세요. 환기를 하고 일산화탄소 경보기를 챙기세요.</li>' +
-      '<li>머리가 아프고 어지럽거나 메스꺼우면 바로 밖으로 나와 119에 전화하세요.</li><li>현장에 「야영 금지」 표지가 있으면 앱보다 표지를 따르세요.</li></ul>';
+      '<li>머리가 아프고 어지럽거나 메스꺼우면 바로 밖으로 나와 ' + (kr ? '119에 전화하세요' : '위의 구급 번호로 전화하세요') + '.</li><li>현장에 「야영 금지」 표지가 있으면 앱보다 표지를 따르세요.</li></ul>';
   }
   function tellSomeone() {
     if (!navigator.geolocation) return toast('이 기기는 위치를 알 수 없어요');
@@ -572,6 +659,9 @@
     else if (d.do === 'next') { td.skip++; drawCourse(); }
     else if (d.do === 'map') courseOnMap();
     else if (d.do === 'tell') tellSomeone();
+    else if (d.dest) { $('#tpTo').value = d.dest; runTrip(); }
+    else if (d.say) speak(+d.say, d.lang);
+    else if (d.do === 'goto') { var g = td.trip.to; $('#today').close(); st.follow = false; map.setView([g.lat, g.lon], 15); search({ lat: g.lat, lon: g.lon }); }
     else if (d.s) stopDetail(td.course.stops[+d.s]);
     else if (d.won) $('#svWon').value = d.won;
     else if (d.feel) { td.feel = td.feel === +d.feel ? 0 : +d.feel; b.parentNode.querySelectorAll('[data-feel]').forEach(function (x) { x.setAttribute('aria-pressed', +x.dataset.feel === td.feel); }); }
@@ -579,6 +669,7 @@
   });
   $('#todayBody').addEventListener('submit', function (ev) {
     ev.preventDefault(); var a;
+    if (ev.target.id === 'tripForm') return runTrip();
     if (ev.target.id === 'saveForm') {
       var w = R4.cleanWon($('#svWon').value); if (!w) return toast('금액을 적어 주세요');
       a = store('fs_saved'); a.unshift({ t: Date.now(), won: w, place: $('#svPlace').value.trim() }); store('fs_saved', a); td.savePlace = '';

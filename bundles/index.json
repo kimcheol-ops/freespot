@@ -158,5 +158,488 @@
    "spot",
    "wash"
   ]
+ },
+ {
+  "name": "후쿠오카",
+  "lat": 33.5902,
+  "lon": 130.4017,
+  "radius": 2500,
+  "date": "2026-12-20",
+  "count": 3024,
+  "cats": [
+   "parking",
+   "toilet",
+   "lodging",
+   "water",
+   "convenience",
+   "mart",
+   "food",
+   "cctv",
+   "spot",
+   "wash"
+  ],
+  "cc": "JP"
+ },
+ {
+  "name": "오사카",
+  "lat": 34.6687,
+  "lon": 135.5013,
+  "radius": 2000,
+  "date": "2026-12-20",
+  "count": 4237,
+  "cats": [
+   "parking",
+   "toilet",
+   "lodging",
+   "water",
+   "convenience",
+   "mart",
+   "food",
+   "cctv",
+   "spot",
+   "wash"
+  ],
+  "cc": "JP"
+ },
+ {
+  "name": "교토",
+  "lat": 35.0037,
+  "lon": 135.7758,
+  "radius": 2000,
+  "date": "2026-12-20",
+  "count": 3867,
+  "cats": [
+   "parking",
+   "toilet",
+   "lodging",
+   "water",
+   "convenience",
+   "mart",
+   "food",
+   "cctv",
+   "spot",
+   "wash"
+  ],
+  "cc": "JP"
+ },
+ {
+  "name": "도쿄아사쿠사",
+  "lat": 35.7118,
+  "lon": 139.7967,
+  "radius": 2000,
+  "date": "2026-12-20",
+  "count": 4244,
+  "cats": [
+   "parking",
+   "toilet",
+   "lodging",
+   "water",
+   "convenience",
+   "mart",
+   "food",
+   "cctv",
+   "spot",
+   "wash"
+  ],
+  "cc": "JP"
+ },
+ {
+  "name": "삿포로",
+  "lat": 43.06,
+  "lon": 141.354,
+  "radius": 2500,
+  "date": "2026-12-20",
+  "count": 3027,
+  "cats": [
+   "parking",
+   "toilet",
+   "lodging",
+   "water",
+   "convenience",
+   "mart",
+   "food",
+   "cctv",
+   "spot",
+   "wash"
+  ],
+  "cc": "JP"
+ },
+ {
+  "name": "대마도이즈하라",
+  "lat": 34.203,
+  "lon": 129.288,
+  "radius": 4000,
+  "date": "2026-12-20",
+  "count": 63,
+  "cats": [
+   "parking",
+   "toilet",
+   "lodging",
+   "water",
+   "convenience",
+   "mart",
+   "food",
+   "cctv",
+   "spot",
+   "wash"
+  ],
+  "cc": "JP"
+ },
+ {
+  "name": "오키나와나하",
+  "lat": 26.2155,
+  "lon": 127.685,
+  "radius": 2500,
+  "date": "2026-12-20",
+  "count": 1809,
+  "cats": [
+   "parking",
+   "toilet",
+   "lodging",
+   "water",
+   "convenience",
+   "mart",
+   "food",
+   "cctv",
+   "spot",
+   "wash"
+  ],
+  "cc": "JP"
+ },
+ {
+  "name": "타이베이",
+  "lat": 25.042,
+  "lon": 121.51,
+  "radius": 2000,
+  "date": "2026-12-20",
+  "count": 3946,
+  "cats": [
+   "parking",
+   "toilet",
+   "lodging",
+   "water",
+   "convenience",
+   "mart",
+   "food",
+   "cctv",
+   "spot",
+   "wash"
+  ],
+  "cc": "TW"
+ },
+ {
+  "name": "가오슝",
+  "lat": 22.627,
+  "lon": 120.301,
+  "radius": 2500,
+  "date": "2026-12-20",
+  "count": 1708,
+  "cats": [
+   "parking",
+   "toilet",
+   "lodging",
+   "water",
+   "convenience",
+   "mart",
+   "food",
+   "cctv",
+   "spot",
+   "wash"
+  ],
+  "cc": "TW"
+ },
+ {
+  "name": "다낭",
+  "lat": 16.061,
+  "lon": 108.227,
+  "radius": 3500,
+  "date": "2026-12-20",
+  "count": 2573,
+  "cats": [
+   "parking",
+   "toilet",
+   "lodging",
+   "water",
+   "convenience",
+   "mart",
+   "food",
+   "cctv",
+   "spot",
+   "wash"
+  ],
+  "cc": "VN"
+ },
+ {
+  "name": "하노이",
+  "lat": 21.031,
+  "lon": 105.852,
+  "radius": 2500,
+  "date": "2026-12-20",
+  "count": 2997,
+  "cats": [
+   "parking",
+   "toilet",
+   "lodging",
+   "water",
+   "convenience",
+   "mart",
+   "food",
+   "cctv",
+   "spot",
+   "wash"
+  ],
+  "cc": "VN"
+ },
+ {
+  "name": "호찌민",
+  "lat": 10.776,
+  "lon": 106.7,
+  "radius": 2500,
+  "date": "2026-12-20",
+  "count": 2804,
+  "cats": [
+   "parking",
+   "toilet",
+   "lodging",
+   "water",
+   "convenience",
+   "mart",
+   "food",
+   "cctv",
+   "spot",
+   "wash"
+  ],
+  "cc": "VN"
+ },
+ {
+  "name": "나트랑",
+  "lat": 12.24,
+  "lon": 109.193,
+  "radius": 3500,
+  "date": "2026-12-20",
+  "count": 1327,
+  "cats": [
+   "parking",
+   "toilet",
+   "lodging",
+   "water",
+   "convenience",
+   "mart",
+   "food",
+   "cctv",
+   "spot",
+   "wash"
+  ],
+  "cc": "VN"
+ },
+ {
+  "name": "방콕",
+  "lat": 13.75,
+  "lon": 100.495,
+  "radius": 2500,
+  "date": "2026-12-20",
+  "count": 2472,
+  "cats": [
+   "parking",
+   "toilet",
+   "lodging",
+   "water",
+   "convenience",
+   "mart",
+   "food",
+   "cctv",
+   "spot",
+   "wash"
+  ],
+  "cc": "TH"
+ },
+ {
+  "name": "치앙마이",
+  "lat": 18.788,
+  "lon": 98.987,
+  "radius": 2500,
+  "date": "2026-12-20",
+  "count": 3946,
+  "cats": [
+   "parking",
+   "toilet",
+   "lodging",
+   "water",
+   "convenience",
+   "mart",
+   "food",
+   "cctv",
+   "spot",
+   "wash"
+  ],
+  "cc": "TH"
+ },
+ {
+  "name": "푸껫파통",
+  "lat": 7.896,
+  "lon": 98.296,
+  "radius": 3000,
+  "date": "2026-12-20",
+  "count": 1074,
+  "cats": [
+   "parking",
+   "toilet",
+   "lodging",
+   "water",
+   "convenience",
+   "mart",
+   "food",
+   "cctv",
+   "spot",
+   "wash"
+  ],
+  "cc": "TH"
+ },
+ {
+  "name": "싱가포르",
+  "lat": 1.287,
+  "lon": 103.853,
+  "radius": 2500,
+  "date": "2026-12-20",
+  "count": 3802,
+  "cats": [
+   "parking",
+   "toilet",
+   "lodging",
+   "water",
+   "convenience",
+   "mart",
+   "food",
+   "cctv",
+   "spot",
+   "wash"
+  ],
+  "cc": "SG"
+ },
+ {
+  "name": "쿠알라룸푸르",
+  "lat": 3.148,
+  "lon": 101.697,
+  "radius": 2500,
+  "date": "2026-12-20",
+  "count": 3634,
+  "cats": [
+   "parking",
+   "toilet",
+   "lodging",
+   "water",
+   "convenience",
+   "mart",
+   "food",
+   "cctv",
+   "spot",
+   "wash"
+  ],
+  "cc": "MY"
+ },
+ {
+  "name": "세부",
+  "lat": 10.297,
+  "lon": 123.899,
+  "radius": 3000,
+  "date": "2026-12-20",
+  "count": 1719,
+  "cats": [
+   "parking",
+   "toilet",
+   "lodging",
+   "water",
+   "convenience",
+   "mart",
+   "food",
+   "cctv",
+   "spot",
+   "wash"
+  ],
+  "cc": "PH"
+ },
+ {
+  "name": "발리쿠타",
+  "lat": -8.718,
+  "lon": 115.169,
+  "radius": 3000,
+  "date": "2026-12-20",
+  "count": 1959,
+  "cats": [
+   "parking",
+   "toilet",
+   "lodging",
+   "water",
+   "convenience",
+   "mart",
+   "food",
+   "cctv",
+   "spot",
+   "wash"
+  ],
+  "cc": "ID"
+ },
+ {
+  "name": "칭다오",
+  "lat": 36.062,
+  "lon": 120.38,
+  "radius": 4000,
+  "date": "2026-12-20",
+  "count": 629,
+  "cats": [
+   "parking",
+   "toilet",
+   "lodging",
+   "water",
+   "convenience",
+   "mart",
+   "food",
+   "cctv",
+   "spot",
+   "wash"
+  ],
+  "cc": "CN"
+ },
+ {
+  "name": "상하이",
+  "lat": 31.235,
+  "lon": 121.485,
+  "radius": 2500,
+  "date": "2026-12-20",
+  "count": 1433,
+  "cats": [
+   "parking",
+   "toilet",
+   "lodging",
+   "water",
+   "convenience",
+   "mart",
+   "food",
+   "cctv",
+   "spot",
+   "wash"
+  ],
+  "cc": "CN"
+ },
+ {
+  "name": "홍콩",
+  "lat": 22.296,
+  "lon": 114.172,
+  "radius": 2000,
+  "date": "2026-12-20",
+  "count": 1893,
+  "cats": [
+   "parking",
+   "toilet",
+   "lodging",
+   "water",
+   "convenience",
+   "mart",
+   "food",
+   "cctv",
+   "spot",
+   "wash"
+  ],
+  "cc": "HK"
  }
 ]

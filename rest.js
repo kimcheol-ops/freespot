@@ -75,16 +75,23 @@
     if (b) { stops.push(step('spot', b)); t = addMin(b.at, STAY.spot); here = b.it; }
     var backD = FS.haversine(here, origin), end = addMin(t, moveMin(backD, way));
 
-    var warns = [];
-    stops.forEach(function (x) {
-      if (x.kind === 'spot' && ctx.sunset && !INDOOR[x.it.sub] && addMin(x.at, STAY.spot) > ctx.sunset) warns.push((x.it.name || '이곳') + '에 있는 동안 해가 집니다. 밝을 때 나오세요.');
-      if (x.kind === 'spot' && !x.toilet) warns.push((x.it.name || '이곳') + ' 가까이 화장실 정보가 없습니다. 미리 들르세요.');
-    });
     // 돈: 확인된 무료만 0원이라고 말하고, 나머지는 모른다고 밝힘
     var unknown = stops.some(function (x) { return x.kind === 'spot' && (x.it.fee !== 'free' || (way === 'car' && (!x.parking || x.parking.it.fee !== 'free'))); });
     return { mood: mood, way: way, stops: stops, start: now, end: end, backD: backD, minutes: Math.round((end - now) / 60000),
-      costKnown: !unknown, warns: warns, choices: Math.min(firsts.length, 6) };
+      costKnown: !unknown, warns: courseWarns(stops, ctx.sunset), choices: Math.min(firsts.length, 6) };
     function step(kind, c) { return { kind: kind, it: c.it, d: c.d, at: c.at, parking: c.parking, toilet: c.toilet }; }
+  }
+
+  function courseWarns(stops, sunset) {
+    var warns = [];
+    stops.forEach(function (x) {
+      var n = x.it.name || '이곳';
+      if (FS.isOpenAt(x.it.hours, x.at) === false) warns.push(n + '은(는) 도착할 때 닫혀 있을 수 있습니다.');
+      if (x.kind !== 'spot') return;
+      if (sunset && !INDOOR[x.it.sub] && addMin(x.at, STAY.spot) > sunset) warns.push(n + '에 있는 동안 해가 집니다. 밝을 때 나오세요.');
+      if (!x.toilet) warns.push(n + ' 가까이 화장실 정보가 없습니다. 미리 들르세요.');
+    });
+    return warns;
   }
 
   // ───────────────────────── 쉼 날씨 ─────────────────────────
@@ -125,6 +132,6 @@
   ];
   function questionOf(date) { return QUESTIONS[Math.floor((date.getTime() - date.getTimezoneOffset() * 60000) / 864e5) % QUESTIONS.length]; }
 
-  root.FSRest = { MOODS: MOODS, COURSE: COURSE, COURSE_CATS: COURSE_CATS, moodFit: moodFit, planCourse: planCourse, weatherAdvice: weatherAdvice,
+  root.FSRest = { STAY: STAY, courseWarns: courseWarns, MOODS: MOODS, COURSE: COURSE, COURSE_CATS: COURSE_CATS, moodFit: moodFit, planCourse: planCourse, weatherAdvice: weatherAdvice,
     cleanWon: cleanWon, savings: savings, questionOf: questionOf, QUESTIONS: QUESTIONS };
 })(typeof window !== 'undefined' ? window : this);

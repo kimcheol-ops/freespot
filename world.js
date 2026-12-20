@@ -1,0 +1,126 @@
+/* 쉼표지도 「떠나기」 로직(v0.5) — 나라 정보 · 항공/선박/자차 견주기 · 실제 길 시간 반영
+ * 화면·네트워크와 떨어진 순수 함수와 표만 둡니다. */
+(function (root) {
+  'use strict';
+  var FS = root.FS;
+
+  // ───────────────────────── 나라 ─────────────────────────
+  // lic: 외교부 해외안전여행 「운전면허 상호인정·국제운전면허증」(2026-08 기준) 확인 2026-12-20
+  // tel: 위키백과 긴급전화 목록(2026-12-20) — 화면에 「떠나기 전 확인」이라고 함께 보여 줌
+  var GENEVA = '국제운전면허증 인정(제네바 협약)';
+  var COUNTRIES = {
+    KR: { ko: '대한민국', cur: 'KRW', side: '오른쪽', lang: 'ko', tel: [['경찰', '112'], ['구급·소방', '119']] },
+    JP: { ko: '일본', cur: 'JPY', side: '왼쪽', lang: 'ja', tel: [['경찰', '110'], ['구급·소방', '119']], lic: GENEVA },
+    TW: { ko: '대만', cur: 'TWD', side: '오른쪽', lang: 'zh-TW', tel: [['경찰', '110'], ['구급·소방', '119']], lic: '국제운전면허증 인정(상호인정 약정)' },
+    CN: { ko: '중국', cur: 'CNY', side: '오른쪽', lang: 'zh-CN', tel: [['경찰', '110'], ['구급', '120'], ['소방', '119']], lic: '외교부 인정 목록에 없음. 직접 운전은 하지 마세요', noDrive: true,
+      note: '구글 지도가 잘 열리지 않습니다. 길찾기는 가오더 지도(Amap)로 이어 드립니다. 공개 지도에 주차장·화장실이 적게 올라와 있습니다.' },
+    HK: { ko: '홍콩', cur: 'HKD', side: '왼쪽', lang: 'zh-TW', tel: [['경찰·구급·소방', '999']], lic: GENEVA },
+    MO: { ko: '마카오', cur: 'MOP', side: '왼쪽', lang: 'zh-TW', tel: [['경찰·구급·소방', '999']], lic: GENEVA },
+    VN: { ko: '베트남', cur: 'VND', side: '오른쪽', lang: 'vi', tel: [['경찰', '113'], ['구급', '115'], ['소방', '114']], lic: '국제운전면허증 인정(상호인정 협정)', licNote: '현장 단속에서 문제가 됐다는 글도 있으니 빌리는 곳에 먼저 확인하세요.' },
+    TH: { ko: '태국', cur: 'THB', side: '왼쪽', lang: 'th', tel: [['경찰', '191'], ['구급', '1669'], ['소방', '199']], lic: GENEVA },
+    PH: { ko: '필리핀', cur: 'PHP', side: '오른쪽', lang: 'en', tel: [['경찰·구급·소방', '911']], lic: GENEVA },
+    SG: { ko: '싱가포르', cur: 'SGD', side: '왼쪽', lang: 'en', tel: [['경찰', '999'], ['구급·소방', '995']], lic: GENEVA },
+    MY: { ko: '말레이시아', cur: 'MYR', side: '왼쪽', lang: 'ms', tel: [['경찰·구급·소방', '999']], lic: GENEVA },
+    ID: { ko: '인도네시아', cur: 'IDR', side: '왼쪽', lang: 'id', tel: [['경찰', '110'], ['구급', '118'], ['소방', '113']], lic: '외교부 인정 목록에 없음. 직접 운전은 하지 마세요', noDrive: true },
+    KH: { ko: '캄보디아', cur: 'KHR', side: '오른쪽', lang: 'en', tel: [['경찰', '117'], ['구급', '119'], ['소방', '118']], lic: GENEVA },
+    LA: { ko: '라오스', cur: 'LAK', side: '오른쪽', lang: 'en', tel: [['경찰', '191'], ['구급', '195'], ['소방', '190']], lic: GENEVA }
+  };
+  var PHRASE_KO = ['화장실이 어디예요?', '여기에 주차해도 되나요?', '무료인가요?', '도와주세요!', '고맙습니다'];
+  var PHRASES = {
+    'ja': ['トイレはどこですか？', 'ここに駐車してもいいですか？', '無料ですか？', '助けてください！', 'ありがとうございます'],
+    'zh-TW': ['請問廁所在哪裡？', '這裡可以停車嗎？', '這是免費的嗎？', '請幫幫我！', '謝謝'],
+    'zh-CN': ['请问厕所在哪里？', '这里可以停车吗？', '这是免费的吗？', '请帮帮我！', '谢谢'],
+    'vi': ['Nhà vệ sinh ở đâu ạ?', 'Tôi đỗ xe ở đây được không?', 'Có miễn phí không ạ?', 'Giúp tôi với!', 'Cảm ơn'],
+    'th': ['ห้องน้ำอยู่ที่ไหน', 'จอดรถตรงนี้ได้ไหม', 'ฟรีไหม', 'ช่วยด้วย!', 'ขอบคุณ'],
+    'id': ['Toilet di mana?', 'Boleh parkir di sini?', 'Apakah ini gratis?', 'Tolong!', 'Terima kasih'],
+    'ms': ['Tandas di mana?', 'Boleh parkir di sini?', 'Adakah ini percuma?', 'Tolong!', 'Terima kasih'],
+    'en': ['Where is the toilet?', 'Can I park here?', 'Is it free?', 'Please help me!', 'Thank you']
+  };
+
+  /** 좌표 → 나라(추정). 한국 밖이면 가장 가까운 공항의 나라로 봄 */
+  function countryAt(p, airports) {
+    if (FS.inKorea(p)) return 'KR';
+    var best = null, bd = 1e9;
+    (airports || []).forEach(function (a) { if (Math.abs(a[2] - p.lat) > 6) return; var d = FS.haversine(p, { lat: a[2], lon: a[3] }); if (d < bd) { bd = d; best = a[4]; } });
+    return bd < 500000 ? best : null;
+  }
+
+  // ───────────────────────── 뱃길 ─────────────────────────
+  // 항로·걸리는 시간·차량 표시는 OpenStreetMap, 운항 확인은 ok/stop 에 적은 자료만. 나머지는 「확인 필요」
+  var PORT = {
+    부산: [35.117, 129.049], 인천: [37.453, 126.6], 평택: [36.97, 126.84], 군산: [35.98, 126.625], 동해: [37.493, 129.126], 포항: [36.05, 129.38], 강릉: [37.77, 128.95], 후포: [36.677, 129.455],
+    완도: [34.316, 126.757], 목포: [34.783, 126.386], 여수: [34.738, 127.728], 녹동: [34.524, 127.137], 제주: [33.524, 126.538], 울릉: [37.48, 130.905],
+    후쿠오카: [33.606, 130.397], 시모노세키: [33.948, 130.938], 오사카: [34.64, 135.42], 히타카쓰: [34.653, 129.465], 이즈하라: [34.194, 129.29], 사카이미나토: [35.55, 133.25], 블라디보스토크: [43.11, 131.88],
+    칭다오: [36.08, 120.31], 웨이하이: [37.43, 122.16], 옌타이: [37.55, 121.39], 스다오: [36.88, 122.43], 롄윈강: [34.74, 119.45], 단둥: [39.86, 124.15], 다롄: [38.93, 121.65], 톈진: [38.98, 117.78]
+  };
+  var ICN_OK = '2026년 9월 운항 보도', ICN_STOP = '2026년 여객 운항 멈춤 보도';
+  // [한국 쪽, 건너편, 시간(분, 모르면 0), 차량(1 가능 · 0 안 됨 · null 모름), 상태(ok/stop/''), 근거]
+  var FERRIES = [
+    ['부산', '후쿠오카', 360, 1, 'ok', '고려훼리(뉴카멜리아) 안내. 밤배는 항구에서 기다려 더 걸리고, 차는 예약 전 확인'], ['부산', '시모노세키', 0, 1, '', ''], ['부산', '오사카', 1140, null, '', ''],
+    ['부산', '히타카쓰', 80, 0, '', ''], ['부산', '이즈하라', 140, null, '', ''], ['동해', '사카이미나토', 900, null, '', ''], ['동해', '블라디보스토크', 1200, null, '', ''],
+    ['인천', '웨이하이', 900, null, 'ok', ICN_OK], ['인천', '옌타이', 900, null, 'ok', ICN_OK], ['인천', '스다오', 900, null, 'ok', ICN_OK], ['인천', '단둥', 0, null, 'ok', ICN_OK], ['인천', '롄윈강', 0, null, 'ok', ICN_OK],
+    ['인천', '칭다오', 960, null, 'stop', ICN_STOP], ['인천', '다롄', 900, null, 'stop', ICN_STOP], ['인천', '톈진', 0, null, 'stop', ICN_STOP],
+    ['평택', '웨이하이', 0, null, '', ''], ['평택', '옌타이', 0, null, '', ''], ['평택', '롄윈강', 0, null, '', ''], ['군산', '스다오', 0, null, '', ''],
+    ['완도', '제주', 160, 1, '', ''], ['목포', '제주', 270, null, '', ''], ['여수', '제주', 360, 1, '', ''], ['녹동', '제주', 220, 1, '', ''],
+    ['포항', '울릉', 210, 1, '', ''], ['강릉', '울릉', 180, null, '', ''], ['동해', '울릉', 160, null, '', ''], ['후포', '울릉', 250, 1, '', '']
+  ];
+  function port(n) { var a = PORT[n]; return { name: n, lat: a[0], lon: a[1] }; }
+
+  // ───────────────────────── 견주기 ─────────────────────────
+  function isJeju(p) { return p.lat > 33 && p.lat < 33.7 && p.lon > 126 && p.lon < 127.1; }
+  function isUlleung(p) { return p.lat > 37.2 && p.lat < 37.6 && p.lon > 130.7 && p.lon < 131.9; }
+  /** 땅으로 이어져 차로 갈 수 있나(한국 안). 다른 나라 안은 같은 나라면 길찾기에 맡김 */
+  function landLinked(a, b, ca, cb) { return ca === cb && isJeju(a) === isJeju(b) && isUlleung(a) === isUlleung(b); }
+
+  /** 가까운 공항: 큰 공항을 조금 더 좋게 봄 */
+  function airportsNear(p, airports, n) {
+    return (airports || []).filter(function (a) { return Math.abs(a[2] - p.lat) < 3; }).map(function (a) { var d = FS.haversine(p, { lat: a[2], lon: a[3] }); return { code: a[0], name: a[1], lat: a[2], lon: a[3], cc: a[4], big: a[5], d: d, s: d + (a[5] ? 0 : 60000) }; })
+      .filter(function (a) { return a.d < 250000; }).sort(function (x, y) { return x.s - y.s; }).slice(0, n || 1);
+  }
+  function roadMin(m) { return Math.round(m * 1.3 / 1000 / 60 * 60); } // 어림: 시속 60km
+
+  /** 출발·도착 → { land, flights, ferries } (모두 어림. 편성·요금은 모름) */
+  function planTrip(from, to, airports) {
+    var ca = countryAt(from, airports), cb = countryAt(to, airports), d = FS.haversine(from, to), out = { d: d, from: ca, to: cb, land: landLinked(from, to, ca, cb), flights: [], ferries: [] };
+    if (d > 120000) {
+      var A = airportsNear(from, airports, 1)[0], B = airportsNear(to, airports, 1)[0];
+      // 국제선은 큰 공항끼리만(작은 공항은 국제선이 거의 없음)
+      if (ca !== cb) { A = airportsNear(from, airports, 12).filter(function (x) { return x.big && x.cc === ca && x.code !== 'GMP'; })[0] || A; B = airportsNear(to, airports, 8).filter(function (x) { return x.big && x.cc === cb; })[0] || B; }
+      if (A && B && A.code !== B.code) {
+        var fd = FS.haversine(A, B), air = Math.round(fd / 1000 / 750 * 60 + 40);
+        out.flights.push({ from: A, to: B, air: air, total: roadMin(A.d) + (ca === cb ? 60 : 120) + air + (ca === cb ? 20 : 50) + roadMin(B.d),
+          url: 'https://www.google.com/travel/flights?hl=ko&q=' + encodeURIComponent('Flights from ' + A.code + ' to ' + B.code) });
+      }
+    }
+    FERRIES.forEach(function (f) {
+      [[port(f[0]), port(f[1])], [port(f[1]), port(f[0])]].forEach(function (pr) {
+        var da = FS.haversine(from, pr[0]), db = FS.haversine(to, pr[1]);
+        if (da > 450000 || db > 250000 || out.land) return;
+        if (countryAt(pr[0], airports) !== ca || countryAt(pr[1], airports) !== cb) return;
+        if (!landLinked(from, pr[0], ca, ca) || !landLinked(to, pr[1], cb, cb)) return;
+        if (da + db > d * 1.2 + 100000) return; // 너무 돌아가는 항로는 뺌
+        out.ferries.push({ from: pr[0], to: pr[1], sea: f[2], car: f[3], state: f[4], why: f[5], da: da, db: db, s: (f[4] === 'stop' ? 1e7 : f[4] === 'ok' ? 0 : 60000) + da + db });
+      });
+    });
+    out.ferries.sort(function (x, y) { return x.s - y.s; }); /* 가까운 4개 + 바로 그곳으로 가던 멈춘 항로(모르고 항구에 가지 않게) */
+    out.ferries = out.ferries.filter(function (f, i) { return i < 4 || (f.state === 'stop' && f.db < 60000); });
+    return out;
+  }
+  function hm(min) { return min < 60 ? min + '분' : Math.floor(min / 60) + '시간' + (min % 60 ? ' ' + (min % 60) + '분' : ''); }
+
+  // ───────────────────────── 실제 길 시간 ─────────────────────────
+  /** 코스에 실제 길 시간(초 배열: 출발→1→2→…→출발)을 넣어 시각을 다시 계산 */
+  function applyLegs(course, legs, stay) {
+    if (!course || !legs || legs.length !== course.stops.length + 1 || !legs.every(function (s) { return isFinite(s) && s >= 0; })) return false;
+    var t = course.start.getTime(), extra = course.way === 'car' ? 3 : 0;
+    course.stops.forEach(function (x, i) {
+      x.min = Math.max(1, Math.round(legs[i] / 60) + extra); t += x.min * 60000; x.at = new Date(t);
+      t += (x.kind === 'meal' ? stay.meal : stay.spot) * 60000;
+    });
+    course.backMin = Math.max(1, Math.round(legs[legs.length - 1] / 60) + extra); t += course.backMin * 60000;
+    course.end = new Date(t); course.minutes = Math.round((t - course.start) / 60000); course.real = true;
+    return true;
+  }
+
+  root.FSWorld = { COUNTRIES: COUNTRIES, PHRASES: PHRASES, PHRASE_KO: PHRASE_KO, FERRIES: FERRIES, PORT: PORT, countryAt: countryAt, airportsNear: airportsNear, landLinked: landLinked, planTrip: planTrip, hm: hm, applyLegs: applyLegs };
+})(typeof window !== 'undefined' ? window : this);

@@ -61,7 +61,11 @@
     return 2 * R * Math.asin(Math.min(1, Math.sqrt(s)));
   }
   function fmtDist(m) { return m < 1000 ? Math.round(m) + 'm' : (m / 1000).toFixed(m < 10000 ? 1 : 0) + 'km'; }
-  function inKorea(p) { return p.lat > 33 && p.lat < 38.9 && p.lon > 124.5 && p.lon < 131.9; }
+  function inKorea(p) {
+    if (!(p.lat > 33 && p.lat < 38.9 && p.lon > 124.5 && p.lon < 131.95)) return false;
+    // v0.5: 네모 안에 들어오던 일본 땅(대마도·이키·규슈·야마구치)은 뺌
+    return !((p.lat < 34.95 && p.lon > 128.95) || (p.lat < 36 && p.lon > 129.75));
+  }
 
   // ───────────────────────── 영업시간 ─────────────────────────
   var DAYS = ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'];
@@ -220,6 +224,7 @@
     if (t.drinking_water === 'yes') extra.water = true;
     if (t.shower === 'yes' || t.showers === 'yes') extra.shower = true;
     if (t.power_supply === 'yes') extra.power = true;
+    if (t['name:en'] && t['name:en'] !== name) extra.en = t['name:en'];
     if (t.operator) extra.operator = t.operator;
     if (t.phone || t['contact:phone']) extra.phone = t.phone || t['contact:phone'];
     if (t.website || t['contact:website']) extra.web = t.website || t['contact:website'];
@@ -291,7 +296,7 @@
       var nm = pick(row, ['주차장명']);
       var g = pick(row, ['주차장구분']), ty = pick(row, ['주차장유형']);
       var feeInfo = pick(row, ['요금정보']);
-      var fee = /무료/.test(feeInfo) ? 'free' : /혼합/.test(feeInfo) ? 'mixed' : /유료/.test(feeInfo) ? 'paid' : 'unknown';
+      var fee = /유료.*무료|무료.*유료/.test(feeInfo) ? 'mixed' : /무료/.test(feeInfo) ? 'free' : /혼합/.test(feeInfo) ? 'mixed' : /유료/.test(feeInfo) ? 'paid' : 'unknown';
       var own = /공영/.test(g) ? 'public' : /부설/.test(ty) ? 'building' : /민영/.test(g) ? 'private' : 'unknown';
       if (own === 'public' && GOV_RE.test(nm + agency)) own = 'gov';
       var wd = krHours(pick(row, ['평일운영시작시각']), pick(row, ['평일운영종료시각']), 'Mo-Fr');
@@ -684,7 +689,7 @@
     dedupe: dedupe, confidence: confidence, buildIndex: buildIndex, nearby: nearby, safety: safety,
     evaluate: evaluate, rank: rank, restCombos: restCombos, shouldRequery: shouldRequery, nextRadius: nextRadius, radiusForSpeed: radiusForSpeed, markFeeDoubt: markFeeDoubt,
     OVERPASS_ENDPOINTS: OVERPASS_ENDPOINTS, buildOverpassQuery: buildOverpassQuery, fetchWithFallback: fetchWithFallback,
-    version: '0.4'
+    version: '0.5'
   };
   root.FS = api;
   if (typeof module !== 'undefined') module.exports = api;
