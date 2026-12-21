@@ -8,6 +8,7 @@
   // lic: 외교부 해외안전여행 「운전면허 상호인정·국제운전면허증」(2026-08 기준) 확인 2026-12-20
   // tel: 위키백과 긴급전화 목록(2026-12-20) — 화면에 「떠나기 전 확인」이라고 함께 보여 줌
   var GENEVA = '국제운전면허증 인정(제네바 협약)';
+  var NOT_LISTED = '외교부 국제운전면허증 인정 목록에 없음. 빌리는 곳과 대사관에 먼저 확인하세요';
   var COUNTRIES = {
     KR: { ko: '대한민국', cur: 'KRW', side: '오른쪽', lang: 'ko', tel: [['경찰', '112'], ['구급·소방', '119']] },
     JP: { ko: '일본', cur: 'JPY', side: '왼쪽', lang: 'ja', tel: [['경찰', '110'], ['구급·소방', '119']], lic: GENEVA },
@@ -23,7 +24,41 @@
     MY: { ko: '말레이시아', cur: 'MYR', side: '왼쪽', lang: 'ms', tel: [['경찰·구급·소방', '999']], lic: GENEVA },
     ID: { ko: '인도네시아', cur: 'IDR', side: '왼쪽', lang: 'id', tel: [['경찰', '110'], ['구급', '118'], ['소방', '113']], lic: '외교부 인정 목록에 없음. 직접 운전은 하지 마세요', noDrive: true },
     KH: { ko: '캄보디아', cur: 'KHR', side: '오른쪽', lang: 'en', tel: [['경찰', '117'], ['구급', '119'], ['소방', '118']], lic: GENEVA },
-    LA: { ko: '라오스', cur: 'LAK', side: '오른쪽', lang: 'en', tel: [['경찰', '191'], ['구급', '195'], ['소방', '190']], lic: GENEVA }
+    LA: { ko: '라오스', cur: 'LAK', side: '오른쪽', lang: 'en', tel: [['경찰', '191'], ['구급', '195'], ['소방', '190']], lic: GENEVA },
+    // v0.7 (면허 외교부 목록, 긴급전화 위키백과 원문 확인 2026-12-21)
+    MN: { ko: '몽골', cur: 'MNT', side: '오른쪽', lang: 'en', tel: [['경찰', '102'], ['구급', '103'], ['소방', '101']], lic: '외교부 인정 목록에 없음. 직접 운전은 하지 마세요', noDrive: true },
+    KZ: { ko: '카자흐스탄', cur: 'KZT', side: '오른쪽', lang: 'ru', tel: [['경찰', '102'], ['구급', '103'], ['소방', '101']], lic: NOT_LISTED },
+    UZ: { ko: '우즈베키스탄', cur: 'UZS', side: '오른쪽', lang: 'ru', tel: [['경찰', '102'], ['구급', '103'], ['소방', '101']], lic: NOT_LISTED },
+    NP: { ko: '네팔', cur: 'NPR', side: '왼쪽', lang: 'en', tel: [['경찰', '100'], ['구급', '102'], ['소방', '101']], lic: '외교부 인정 목록에 없음. 직접 운전은 하지 마세요', noDrive: true },
+    LK: { ko: '스리랑카', cur: 'LKR', side: '왼쪽', lang: 'en', tel: [['경찰', '119'], ['구급·소방', '110']], lic: GENEVA, licNote: '현지에서 따로 허가를 요구하는지 빌리는 곳에 먼저 확인하세요.' },
+    GU: { ko: '괌', cur: 'USD', side: '오른쪽', lang: 'en', tel: [['경찰·구급·소방', '911']], lic: '영문운전면허증 인정(외교부 목록)', licNote: '빌리는 곳에 먼저 확인하세요.' },
+    MP: { ko: '사이판(북마리아나)', cur: 'USD', side: '오른쪽', lang: 'en', tel: [['경찰·구급·소방', '911']], lic: '영문운전면허증 인정(외교부 목록)', licNote: '빌리는 곳에 먼저 확인하세요.' },
+    US: { ko: '미국', cur: 'USD', side: '오른쪽', lang: 'en', tel: [['경찰·구급·소방', '911']], lic: GENEVA, licNote: '주마다 규정이 달라 빌리는 곳에 먼저 확인하세요.' },
+    CA: { ko: '캐나다', cur: 'CAD', side: '오른쪽', lang: 'en', tel: [['경찰·구급·소방', '911']], lic: GENEVA, licNote: '주마다 규정이 달라 빌리는 곳에 먼저 확인하세요.' },
+    AU: { ko: '호주', cur: 'AUD', side: '왼쪽', lang: 'en', tel: [['경찰·구급·소방', '000']], lic: GENEVA, licNote: '주마다 규정이 달라 빌리는 곳에 먼저 확인하세요.' },
+    NZ: { ko: '뉴질랜드', cur: 'NZD', side: '왼쪽', lang: 'en', tel: [['경찰·구급·소방', '111']], lic: GENEVA },
+    GB: { ko: '영국', cur: 'GBP', side: '왼쪽', lang: 'en', tel: [['경찰·구급·소방', '999']], lic: GENEVA },
+    FR: { ko: '프랑스', cur: 'EUR', side: '오른쪽', lang: 'fr', tel: [['경찰', '17'], ['구급', '15'], ['소방', '18']], lic: GENEVA },
+    IT: { ko: '이탈리아', cur: 'EUR', side: '오른쪽', lang: 'it', tel: [['경찰·구급·소방', '112']], lic: GENEVA, licNote: '옛 시내는 차가 못 들어가는 구역(ZTL)이 많습니다. 들어가면 벌금이 나올 수 있습니다.' },
+    ES: { ko: '스페인', cur: 'EUR', side: '오른쪽', lang: 'es', tel: [['경찰·구급·소방', '112']], lic: GENEVA },
+    PT: { ko: '포르투갈', cur: 'EUR', side: '오른쪽', lang: 'pt', tel: [['경찰·구급·소방', '112']], lic: GENEVA },
+    DE: { ko: '독일', cur: 'EUR', side: '오른쪽', lang: 'de', tel: [['경찰', '110'], ['구급·소방', '112']], lic: NOT_LISTED },
+    AT: { ko: '오스트리아', cur: 'EUR', side: '오른쪽', lang: 'de', tel: [['경찰', '133'], ['구급', '144'], ['소방', '122']], lic: GENEVA },
+    CH: { ko: '스위스', cur: 'CHF', side: '오른쪽', lang: 'de', tel: [['경찰', '117'], ['구급', '144'], ['소방', '118']], lic: '영문운전면허증 인정(외교부 목록)', licNote: '빌리는 곳에 먼저 확인하세요.' },
+    CZ: { ko: '체코', cur: 'CZK', side: '오른쪽', lang: 'cs', tel: [['경찰·구급·소방', '112']], lic: GENEVA },
+    HU: { ko: '헝가리', cur: 'HUF', side: '오른쪽', lang: 'hu', tel: [['경찰·구급·소방', '112']], lic: GENEVA },
+    HR: { ko: '크로아티아', cur: 'EUR', side: '오른쪽', lang: 'hr', tel: [['경찰·구급·소방', '112']], lic: GENEVA },
+    NL: { ko: '네덜란드', cur: 'EUR', side: '오른쪽', lang: 'nl', tel: [['경찰·구급·소방', '112']], lic: GENEVA },
+    BE: { ko: '벨기에', cur: 'EUR', side: '오른쪽', lang: 'fr', tel: [['경찰·구급·소방', '112']], lic: GENEVA },
+    GR: { ko: '그리스', cur: 'EUR', side: '오른쪽', lang: 'el', tel: [['경찰·구급·소방', '112']], lic: GENEVA },
+    TR: { ko: '튀르키예', cur: 'TRY', side: '오른쪽', lang: 'tr', tel: [['경찰·구급·소방', '112']], lic: GENEVA },
+    DK: { ko: '덴마크', cur: 'DKK', side: '오른쪽', lang: 'en', tel: [['경찰·구급·소방', '112']], lic: GENEVA },
+    SE: { ko: '스웨덴', cur: 'SEK', side: '오른쪽', lang: 'en', tel: [['경찰·구급·소방', '112']], lic: GENEVA },
+    NO: { ko: '노르웨이', cur: 'NOK', side: '오른쪽', lang: 'en', tel: [['경찰', '112'], ['구급', '113'], ['소방', '110']], lic: GENEVA },
+    FI: { ko: '핀란드', cur: 'EUR', side: '오른쪽', lang: 'en', tel: [['경찰·구급·소방', '112']], lic: GENEVA },
+    IS: { ko: '아이슬란드', cur: 'ISK', side: '오른쪽', lang: 'en', tel: [['경찰·구급·소방', '112']], lic: GENEVA },
+    GE: { ko: '조지아', cur: 'GEL', side: '오른쪽', lang: 'en', tel: [['경찰·구급·소방', '112']], lic: GENEVA },
+    AE: { ko: '아랍에미리트', cur: 'AED', side: '오른쪽', lang: 'en', tel: [['경찰', '999'], ['구급', '998'], ['소방', '997']], lic: GENEVA }
   };
   var PHRASE_KO = ['화장실이 어디예요?', '여기에 주차해도 되나요?', '무료인가요?', '도와주세요!', '고맙습니다'];
   var PHRASES = {
@@ -34,6 +69,18 @@
     'th': ['ห้องน้ำอยู่ที่ไหน', 'จอดรถตรงนี้ได้ไหม', 'ฟรีไหม', 'ช่วยด้วย!', 'ขอบคุณ'],
     'id': ['Toilet di mana?', 'Boleh parkir di sini?', 'Apakah ini gratis?', 'Tolong!', 'Terima kasih'],
     'ms': ['Tandas di mana?', 'Boleh parkir di sini?', 'Adakah ini percuma?', 'Tolong!', 'Terima kasih'],
+    'ru': ['Где здесь туалет?', 'Можно здесь припарковаться?', 'Это бесплатно?', 'Помогите, пожалуйста!', 'Спасибо'],
+    'fr': ['Où sont les toilettes ?', 'Puis-je me garer ici ?', 'C’est gratuit ?', 'Aidez-moi, s’il vous plaît !', 'Merci'],
+    'it': ['Dov’è il bagno?', 'Posso parcheggiare qui?', 'È gratis?', 'Mi aiuti, per favore!', 'Grazie'],
+    'es': ['¿Dónde está el baño?', '¿Puedo aparcar aquí?', '¿Es gratis?', '¡Ayúdeme, por favor!', 'Gracias'],
+    'pt': ['Onde fica a casa de banho?', 'Posso estacionar aqui?', 'É grátis?', 'Ajude-me, por favor!', 'Obrigado'],
+    'de': ['Wo ist die Toilette?', 'Darf ich hier parken?', 'Ist das kostenlos?', 'Bitte helfen Sie mir!', 'Danke'],
+    'cs': ['Kde je toaleta?', 'Mohu tady zaparkovat?', 'Je to zdarma?', 'Pomozte mi, prosím!', 'Děkuji'],
+    'hu': ['Hol van a mosdó?', 'Parkolhatok itt?', 'Ez ingyenes?', 'Kérem, segítsen!', 'Köszönöm'],
+    'hr': ['Gdje je WC?', 'Mogu li ovdje parkirati?', 'Je li besplatno?', 'Molim vas, pomozite mi!', 'Hvala'],
+    'nl': ['Waar is het toilet?', 'Mag ik hier parkeren?', 'Is het gratis?', 'Help me, alstublieft!', 'Dank u wel'],
+    'el': ['Πού είναι η τουαλέτα;', 'Μπορώ να παρκάρω εδώ;', 'Είναι δωρεάν;', 'Βοηθήστε με, παρακαλώ!', 'Ευχαριστώ'],
+    'tr': ['Tuvalet nerede?', 'Buraya park edebilir miyim?', 'Ücretsiz mi?', 'Lütfen yardım edin!', 'Teşekkür ederim'],
     'en': ['Where is the toilet?', 'Can I park here?', 'Is it free?', 'Please help me!', 'Thank you']
   };
 

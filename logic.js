@@ -62,10 +62,19 @@
   }
   function fmtDist(m) { return m < 1000 ? Math.round(m) + 'm' : (m / 1000).toFixed(m < 10000 ? 1 : 0) + 'km'; }
   /** 받아 둔 해외 도시 이름이면 그 중심(지명 서버를 안 거침). 「도쿄」처럼 앞부분만 적어 여럿이면 null */
+  var CITY_ALIAS = { '괌': '괌투몬', '사이판': '사이판가라판', '하와이': '호놀룰루', '와이키키': '호놀룰루', '카파도키아': '괴레메', 'LA': '로스앤젤레스', '엘에이': '로스앤젤레스', '베니스': '베네치아', '비엔나': '빈', '푸켓': '푸껫파통', '푸껫': '푸껫파통',
+    '호치민': '호찌민', '나짱': '나트랑', '싱가폴': '싱가포르', '발리': '발리쿠타', '코사무이': '꼬사무이', '연길': '옌지', '장가계': '장자제', '서안': '시안', '후지산': '가와구치코', '터키이스탄불': '이스탄불', '융프라우': '인터라켄' };
   function cityOf(text, list) {
-    var q = String(text || '').replace(/\s+/g, ''), over = (list || []).filter(function (b) { return b.cc && b.cc !== 'KR'; });
+    var q = String(text || '').replace(/\s+/g, ''); q = CITY_ALIAS[q.toUpperCase()] || q; var over = (list || []).filter(function (b) { return b.cc && b.cc !== 'KR'; });
     var hit = over.filter(function (b) { return b.name === q; }); if (!hit.length && q.length > 1) hit = over.filter(function (b) { return b.name.indexOf(q) === 0; });
     return hit.length === 1 ? { lat: hit[0].lat, lon: hit[0].lon } : null;
+  }
+  /** 그 자리가 지금 밤인가(해가 지평선 아래 6도보다 낮음). 지도 「자동」에 씀 — v0.7 */
+  function isNight(p, when) {
+    var d = when || new Date(), rad = Math.PI / 180, day = (d - Date.UTC(d.getUTCFullYear(), 0, 1)) / 864e5;
+    var dec = -23.44 * Math.cos(2 * Math.PI * (day + 10) / 365.25) * rad, B = 2 * Math.PI * (day - 81) / 364, eq = 9.87 * Math.sin(2 * B) - 7.53 * Math.cos(B) - 1.5 * Math.sin(B);
+    var h = ((d.getUTCHours() * 60 + d.getUTCMinutes() + eq + p.lon * 4) / 4 - 180) * rad;
+    return Math.asin(Math.sin(p.lat * rad) * Math.sin(dec) + Math.cos(p.lat * rad) * Math.cos(dec) * Math.cos(h)) / rad < -6;
   }
   function inKorea(p) {
     if (!(p.lat > 33 && p.lat < 38.9 && p.lon > 124.5 && p.lon < 131.95)) return false;
@@ -706,7 +715,7 @@
     dedupe: dedupe, confidence: confidence, buildIndex: buildIndex, nearby: nearby, safety: safety,
     evaluate: evaluate, rank: rank, restCombos: restCombos, shouldRequery: shouldRequery, nextRadius: nextRadius, radiusForSpeed: radiusForSpeed, markFeeDoubt: markFeeDoubt,
     OVERPASS_ENDPOINTS: OVERPASS_ENDPOINTS, buildOverpassQuery: buildOverpassQuery, fetchWithFallback: fetchWithFallback,
-    version: '0.6.6', cityOf: cityOf
+    version: '0.7.0', cityOf: cityOf, isNight: isNight
   };
   root.FS = api;
   if (typeof module !== 'undefined') module.exports = api;

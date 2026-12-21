@@ -80,7 +80,39 @@
 
   // ── 지도 ──
   var map = L.map('map', { zoomControl: false, attributionControl: true }).setView([DEFAULT_POS.lat, DEFAULT_POS.lon], 15);
-  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom: 19, attribution: '© OpenStreetMap' }).addTo(map);
+  // v0.7 지도 스타일: 기본 지도에 색만 입힌 것(look)과 다른 무료 지도(url). 모두 열쇠·요금 없음
+  var OSM_URL = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png', OSM_BY = '© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a>';
+  var STYLES = {
+    basic: { ko: '기본', i: '🗺️', d: '밝고 또렷한 지도' },
+    auto: { ko: '자동', i: '🌗', d: '해가 지면 어둡게' },
+    dark: { ko: '밤', i: '🌙', d: '눈부심 없이 어둡게', look: 'dark' },
+    gray: { ko: '흑백', i: '⚪', d: '장소 표시만 또렷하게', look: 'gray' },
+    warm: { ko: '따뜻하게', i: '📜', d: '종이 지도 느낌', look: 'warm' },
+    topo: { ko: '등산·지형', i: '⛰️', d: '높낮이와 산길', url: 'https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png', o: { maxNativeZoom: 17, attribution: OSM_BY + ', SRTM | <a href="https://opentopomap.org" target="_blank" rel="noopener">OpenTopoMap</a> (CC-BY-SA)' } },
+    sat: { ko: '위성', i: '🛰️', d: '넓게 볼 때 좋아요', url: 'https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless_3857/default/g/{z}/{y}/{x}.jpg', o: { maxNativeZoom: 14, attribution: '<a href="https://cloudless.eox.at" target="_blank" rel="noopener">EOxCloudless</a> by EOX IT Services GmbH (Contains modified Copernicus Sentinel data 2016 &amp; 2017)' } }
+  };
+  var base = null, baseUrl = '', style = localStorage.getItem('fs_style'); if (!STYLES[style]) style = 'basic';
+  function applyStyle() {
+    var s = STYLES[style], url = s.url || OSM_URL, look = style === 'auto' ? (FS.isNight(centerPos()) ? 'dark' : '') : s.look || '';
+    if (url !== baseUrl) {
+      if (base) map.removeLayer(base);
+      var ok = 0, bad = 0, mine = base = L.tileLayer(url, Object.assign({ maxZoom: 19, attribution: OSM_BY }, s.o || {})).addTo(map); baseUrl = url;
+      mine.on('tileload', function () { ok++; }).on('tileerror', function () {
+        if (++bad >= 4 && !ok && mine === base && url !== OSM_URL && navigator.onLine) { style = 'basic'; applyStyle(); toast('그 지도 서버가 응답하지 않아 기본 지도로 바꿨어요', 4000); } });
+    }
+    map.getPane('tilePane').dataset.look = look; $('#btnStyle').textContent = s.i;
+  }
+  function openStyle() {
+    $('#styleBody').innerHTML = '<div class="tiles">' + Object.keys(STYLES).map(function (k) { var s = STYLES[k]; return '<div class="tile"><button type="button" data-style="' + k + '" aria-pressed="' + (k === style) + '"><i>' + s.i + '</i>' + s.ko + '<small>' + s.d + '</small></button></div>'; }).join('') + '</div>';
+    if (!$('#styleDlg').open) $('#styleDlg').showModal();
+  }
+  $('#btnStyle').onclick = openStyle;
+  $('#btnStyle2').onclick = function () { $('#menu').close(); openStyle(); };
+  $('#styleBody').addEventListener('click', function (ev) {
+    var b = ev.target.closest('[data-style]'); if (!b) return; style = b.dataset.style; localStorage.setItem('fs_style', style); applyStyle(); $('#styleDlg').close();
+    toast(style === 'sat' && map.getZoom() > 14 ? '위성 사진은 가까이 보면 흐려요. 지도를 넓게 보세요' : '지도를 「' + STYLES[style].ko + '」(으)로 바꿨어요');
+  });
+  applyStyle(); setInterval(function () { if (style === 'auto') applyStyle(); }, 300000); map.on('moveend', function () { if (style === 'auto') applyStyle(); });
   var layer = L.layerGroup().addTo(map), cctvLayer = L.layerGroup().addTo(map), cctvCanvas = L.canvas({ padding: .3 }), meMarker = null;
   map.on('moveend', function () {
     if (!st.lastQuery || $('#sheet').classList.contains('loading')) return;

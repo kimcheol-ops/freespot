@@ -8,7 +8,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="lib/leaflet.css">
-<link rel="stylesheet" href="style.css?v=0.6.6">
+<link rel="stylesheet" href="style.css?v=0.7.0">
 </head>
 <body>
 <header id="top">
@@ -25,6 +25,7 @@
 <div id="map" aria-label="지도"></div>
 <button id="btnHere" hidden>이 지역에서 다시 찾기</button>
 <button id="btnMe" hidden aria-label="내 위치로 돌아가기"></button>
+<button id="btnStyle" type="button" aria-label="지도 스타일 바꾸기">🗺️</button>
 <button id="btnCourseOff" hidden>코스 지우기</button>
 <div id="toast" role="status" aria-live="polite"></div>
 
@@ -44,6 +45,8 @@
 </nav>
 
 <dialog id="quick" aria-label="자주 찾기"><div id="quickBody"></div><form method="dialog"><button class="close">닫기</button></form></dialog>
+
+<dialog id="styleDlg" aria-labelledby="styleTitle"><h3 id="styleTitle">지도 스타일</h3><div id="styleBody"></div><form method="dialog"><button class="close">닫기</button></form></dialog>
 
 <dialog id="live" aria-labelledby="liveTitle">
   <h3 id="liveTitle">📺 실시간 영상 보는 곳</h3>
@@ -69,7 +72,7 @@
 
 <dialog id="menu">
   <h3>설정·자료</h3>
-  <div class="go2" style="margin:0"><button id="btnMeCard" type="button">📍 내 위치 · 🚗 내 차</button></div>
+  <div class="go2" style="margin:0"><button id="btnMeCard" type="button">📍 내 위치 · 🚗 내 차</button><button id="btnStyle2" type="button">🗺️ 지도 스타일</button></div>
   <h4>★ 즐겨찾기</h4>
   <ul id="favList" class="favs"></ul>
   <label><input type="checkbox" id="optStrict"> 무료만: '요금 모름'도 빼기</label>
@@ -88,14 +91,14 @@
   <div class="row"><button id="btnBackup" type="button">파일로 저장</button><label class="btnlike">되돌리기<input type="file" id="restoreFile" accept=".json,application/json" hidden></label></div>
   <h4>저장된 지도 자료</h4>
   <button id="btnClearCache" type="button">저장된 자료 지우기</button>
-  <p class="small">지도 © OpenStreetMap 기여자 · 장소 자료 OpenStreetMap(ODbL) · 공공데이터포털(공공누리) · 날씨 Open-Meteo(CC BY 4.0). 쉼표지도 서버는 없습니다. 주변을 찾을 때 찾는 자리의 좌표와 검색한 지명이 공개 지도 서버로, 내 위치 카드를 열 때 주소를 찾으려고 내 좌표가 같은 지도 서버로, 날씨를 볼 때 약 10km 단위 좌표가 날씨 서버로, 쉼 코스와 자차 시간을 볼 때 들를 곳의 좌표가 길찾기 서버(OSRM·FOSSGIS)로 갑니다. 주차장 요금은 전국주차장정보표준데이터(2026년), 국내 화장실은 국립공원공단·서울교통공사·전북특별자치도·제주시 등 20개 자료(공공데이터포털)를 다듬은 것, CCTV 위치는 행정안전부 CCTV정보(강원·제주·충남 등 받은 시·군부터, 나머지는 차례로 추가 중), 공항은 OurAirports 자료입니다.</p>
+  <p class="small">지도 © OpenStreetMap 기여자 · 장소 자료 OpenStreetMap(ODbL) · 공공데이터포털(공공누리) · 날씨 Open-Meteo(CC BY 4.0). 쉼표지도 서버는 없습니다. 주변을 찾을 때 찾는 자리의 좌표와 검색한 지명이 공개 지도 서버로, 내 위치 카드를 열 때 주소를 찾으려고 내 좌표가 같은 지도 서버로, 날씨를 볼 때 약 10km 단위 좌표가 날씨 서버로, 쉼 코스와 자차 시간을 볼 때 들를 곳의 좌표가 길찾기 서버(OSRM·FOSSGIS)로 갑니다. 지도 그림은 OpenStreetMap에서 받고, 지도 스타일을 「등산·지형」이나 「위성」으로 고르면 OpenTopoMap이나 EOX(오스트리아) 서버에서 보고 있는 자리의 지도 그림을 받습니다. 주차장 요금은 전국주차장정보표준데이터(2026년), 국내 화장실은 국립공원공단·서울교통공사·전북특별자치도·제주시 등 20개 자료(공공데이터포털)를 다듬은 것, CCTV 위치는 행정안전부 CCTV정보(강원·제주·충남 등 받은 시·군부터, 나머지는 차례로 추가 중), 공항은 OurAirports 자료입니다.</p>
   <form method="dialog"><button class="close">닫기</button></form>
 </dialog>
 
 <script src="lib/leaflet.js"></script>
-<script src="logic.js?v=0.6.6"></script>
-<script src="rest.js?v=0.6.6"></script>
-<script src="world.js?v=0.6.6"></script>
-<script src="app.js?v=0.6.6"></script>
+<script src="logic.js?v=0.7.0"></script>
+<script src="rest.js?v=0.7.0"></script>
+<script src="world.js?v=0.7.0"></script>
+<script src="app.js?v=0.7.0"></script>
 </body>
 </html>
