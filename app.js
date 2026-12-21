@@ -8,8 +8,10 @@
     free: ['parking', 'toilet', 'lodging', 'water'],
     urgent: ['toilet'],
     rest: ['parking', 'toilet', 'convenience', 'mart', 'water'],
-    safe: ['parking', 'toilet', 'convenience', 'lodging']
+    safe: ['parking', 'toilet', 'convenience', 'lodging'],
+    cctv: []
   };
+  function modeKo(m) { return m === 'cctv' ? 'CCTV' : FS.MODES[m].ko; }
   var W5 = window.FSWorld, airports = null, apJob = null;
   function getAirports() { return apJob = apJob || fetch('data/airports.json').then(function (r) { if (!r.ok) throw 0; return r.json(); }).then(function (a) { return airports = a; }).catch(function () { apJob = null; return null; }); }
   var cfgJob = fetch('config.json', { cache: 'no-cache' }).then(function (r) { return r.ok ? r.json() : {}; }).catch(function () { return {}; });
@@ -95,6 +97,9 @@
     $('#cats').innerHTML = Object.keys(FS.CATS).filter(function (c) { return c !== 'cctv'; }).map(function (c) {
       return '<button class="chip cat" style="--c:' + FS.CATS[c].color + '" data-cat="' + c + '" aria-pressed="' + (st.cats.indexOf(c) >= 0) + '">' + FS.CATS[c].ko + '</button>'; }).join('') +
       FLAGS.map(function (f) { return '<button class="chip flag" data-flag="' + f[0] + '" aria-pressed="' + !!st.flags[f[0]] + '">' + f[1] + '</button>'; }).join('');
+    $('#cats').hidden = $('#btnSort').hidden = st.mode === 'cctv';
+    var tab = st.mode === 'cctv' ? 'cctv' : st.mode === 'basic' && st.cats.length === 1 ? st.cats[0] : '';
+    document.querySelectorAll('#tabbar [data-tab]').forEach(function (b) { b.setAttribute('aria-pressed', b.dataset.tab === tab); });
   }
   // v0.3 빠른 거르기
   var FLAGS = [['openNow', '지금 열림'], ['open24', '24시간'], ['wheelchair', '휠체어'], ['freeOnly', '무료 확실']];
@@ -200,6 +205,7 @@
     return all;
   }
   function useful(items, p) {
+    if (st.mode === 'cctv') return items.filter(function (it) { return it.cat === 'cctv'; }).length;
     return FS.rank(items, p, st.mode, { now: new Date(), cats: st.cats, strictFree: $('#optStrict').checked }).list.length;
   }
 
@@ -211,19 +217,23 @@
     var R = opts.radius || FS.PARAMS.radiusSteps[st.mode === 'rest' ? 2 : st.mode === 'urgent' ? 0 : 1];
     var cats = st.cats.slice(); if (st.mode === 'rest') MODE_CATS.rest.forEach(function (c) { if (cats.indexOf(c) < 0) cats.push(c); });
     $('#summary').textContent = '찾는 중… (반경 ' + FS.fmtDist(R) + ')'; $('#sheet').classList.add('loading'); $('#btnHere').hidden = true; $('#speed').textContent = '';
+    if (st.lastQuery && FS.haversine(st.lastQuery.pos, p) > st.lastQuery.radius) { layer.clearLayers(); cctvLayer.clearLayers(); st.items = []; $('#list').innerHTML = '<li><div class="li-main"><div class="li-name">새 지역을 찾고 있어요…</div><div class="li-why">처음 찾는 곳은 1분까지 걸릴 수 있어요</div></div></li>'; }
     var t0 = performance.now(), expansions = 0;
     function step(radius) {
-      return Promise.all([loadArea(p, radius, cats), krInBox(p, radius)]).then(function (res) {
+      var krJob = krInBox(p, radius);
+      // CCTV 만 볼 때 앱 안에 자료가 있으면 지도 서버를 기다리지 않음
+      var areaJob = st.mode === 'cctv' ? krJob.then(function (k) { return k.some(function (it) { return it.cat === 'cctv'; }) ? { els: [], stored: true } : FS.inKorea(p) ? { els: [], stored: true, refresh: true } : loadArea(p, radius, cats); }) : loadArea(p, radius, cats);
+      return Promise.all([areaJob, krJob]).then(function (res) {
         if (my !== st.seq) throw 'stale';
         var all = build(res[0].els, res[1]);
         var nextR = FS.nextRadius(radius, useful(all, p), FS.PARAMS);
-        if (nextR && expansions < 2 && !res[0].offline) { expansions++; $('#summary').textContent = '조금 더 넓게 찾는 중… (' + FS.fmtDist(nextR) + ')'; return step(nextR); }
+        if (nextR && expansions < 2 && !res[0].offline && !(st.mode === 'cctv' && nextR > 5000)) { expansions++; $('#summary').textContent = '조금 더 넓게 찾는 중… (' + FS.fmtDist(nextR) + ')'; return step(nextR); }
         return { all: all, radius: radius, src: res[0], kr: res[1] };
       });
     }
     step(R).then(function (r) {
       st.items = r.all; st.cctvIdx = FS.buildIndex(r.all, 'cctv');
-      st.lastQuery = { pos: p, radius: r.radius, t: Date.now(), cats: cats, ms: Math.round(performance.now() - t0), from: r.src.bundle ? 'bundle' : r.src.cached ? 'cache' : r.src.offline ? 'offline' : 'live' };
+      st.lastQuery = { pos: p, radius: r.radius, t: Date.now(), cats: cats, ms: Math.round(performance.now() - t0), from: r.src.bundle || r.src.stored ? 'bundle' : r.src.cached ? 'cache' : r.src.offline ? 'offline' : 'live' };
       $('#btnHere').hidden = true;
       if (r.src.bundle) toast('미리 받아 둔 지역 자료 사용: ' + r.src.bundle, 2500);
       if (r.src.offline) toast('인터넷이 안 돼서 ' + Math.round(r.src.age / 60000) + '분 전 저장 자료를 보여 줍니다', 4000);
@@ -232,11 +242,12 @@
       if (r.src.refresh) loadLive(p, r.radius, cats, true).then(function (fresh) {
         if (my !== st.seq) return;
         st.items = build(fresh.els, r.kr); st.cctvIdx = FS.buildIndex(st.items, 'cctv');
-        st.more = false; st.lastQuery.from = 'live'; render(false); toast('최신 자료로 바꿨어요', 1800);
+        st.more = false; st.lastQuery.from = 'live'; render(false); if (st.mode !== 'cctv' || st.items.length) toast('최신 자료로 바꿨어요', 1800);
       }).catch(function () { if (my === st.seq) { st.more = false; render(false); } });
     }).catch(function (e) {
       if (e === 'stale') return;
       $('#summary').textContent = '자료를 못 받았습니다. 잠시 뒤 다시 해 주세요.';
+      if (!st.items.length) $('#list').innerHTML = '<li><div class="li-main"><div class="li-name">지도 자료 서버가 바빠요</div><div class="li-why">잠시 뒤 같은 단추를 다시 눌러 주세요</div></div></li>';
       toast('지도 자료 서버가 응답하지 않습니다 (모든 예비 서버 실패)', 4000);
     }).then(function () { if (my === st.seq) $('#sheet').classList.remove('loading'); });
   }
@@ -262,6 +273,7 @@
   function render(fit) {
     layer.clearLayers(); cctvLayer.clearLayers();
     var p = st.pos; if (!p) return;
+    if (st.mode === 'cctv') return renderCctv(p, fit);
     var ctx = { now: new Date(), cats: st.cats, strictFree: $('#optStrict').checked, cctvIndex: st.cctvIdx };
     var rows, dropped = 0;
     if (st.mode === 'rest') {
@@ -290,13 +302,37 @@
     if (st.lastQuery) $('#speed').textContent = { bundle: '지역 묶음', cache: '저장본', offline: '오프라인', live: '실시간' }[st.lastQuery.from] + ' · ' + (st.lastQuery.ms < 1000 ? st.lastQuery.ms + 'ms' : (st.lastQuery.ms / 1000).toFixed(1) + '초');
     $('#list').onclick = function (ev) { if (ev.target.closest('[data-rule]')) return openToday('safe'); var li = ev.target.closest('li[data-i]'); if (li) showDetail(rows[+li.dataset.i]); };
     var nFree = rows.filter(function (e) { return e.it.fee === 'free'; }).length;
-    $('#summary').textContent = (st.mode === 'rest' ? '쉼 세트 ' : '') + rows.length + '곳 · 무료 ' + nFree + (dropped ? ' · 조건 밖 ' + dropped : '') + ' · 반경 ' + FS.fmtDist(st.lastQuery ? st.lastQuery.radius : 0);
-    if (fit && rows.length) {
+    $('#summary').textContent = (st.mode === 'rest' ? '쉼 세트 ' : st.mode !== 'basic' ? modeKo(st.mode) + ' · ' : '') + rows.length + '곳 · 무료 ' + nFree + (dropped ? ' · 조건 밖 ' + dropped : '') + ' · 반경 ' + FS.fmtDist(st.lastQuery ? st.lastQuery.radius : 0);
+    if (fit) fitRows(rows, p);
+  }
+  function fitRows(rows, p) {
+    if (rows.length) {
       var b = L.latLngBounds(rows.slice(0, 12).map(function (e) { return [e.it.lat, e.it.lon]; }).concat([[p.lat, p.lon]]));
       var v = viewBox();
       if (track) rows.slice(0, 12).forEach(function (e) { b.extend([2 * p.lat - e.it.lat, 2 * p.lon - e.it.lon]); }); // 내 위치를 한가운데로
       map.fitBounds(b, { paddingTopLeft: [v.l + 20, v.t + 16], paddingBottomRight: [20, window.innerHeight - v.b + 16], maxZoom: 17, animate: false });
     }
+  }
+  // ── v0.6.6 CCTV 화면 ── 위치만 보여 줌. 방범 영상은 공개되지 않으므로 공식 공개 영상으로 이어 줌
+  function renderCctv(p, fit) {
+    var rows = st.items.filter(function (it) { return it.cat === 'cctv'; }).map(function (it) { return { it: it, d: FS.haversine(p, it), n: it.extra.cams || 1 }; }).sort(function (a, b) { return a.d - b.d; });
+    var sum = function (m) { return rows.reduce(function (n, e) { return n + (e.d <= m ? e.n : 0); }, 0); };
+    rows.slice(60).forEach(function (e) { L.circleMarker([e.it.lat, e.it.lon], { renderer: cctvCanvas, radius: 6, color: '#fff', weight: 1.5, fillColor: '#0f172a', fillOpacity: .8, interactive: false }).addTo(cctvLayer); });
+    var near = rows.slice(0, 60), marks = near.map(function (e, i) {
+      return L.marker([e.it.lat, e.it.lon], { title: 'CCTV ' + e.n + '대', icon: L.divIcon({ className: '', iconSize: [34, 34], html: '<div class="cam">📷<b>' + e.n + '</b></div>' }) }).on('click', function () { pick(i, true); }).addTo(layer);
+    });
+    function pick(i, fromMap) {
+      marks.forEach(function (m, k) { var el = m.getElement(); if (el) el.firstChild.classList.toggle('on', k === i); m.setZIndexOffset(k === i ? 9000 : 0); });
+      document.querySelectorAll('#list li[data-i]').forEach(function (li) { var on = +li.dataset.i === i; li.classList.toggle('sel', on); if (on && fromMap) li.scrollIntoView({ block: 'nearest' }); });
+      if (!fromMap) { track = false; goTo(near[i].it, 18); }
+    }
+    $('#list').innerHTML = '<li class="camtop"><div class="camsum"><span><b>' + sum(100) + '</b>대<small>100m 안</small></span><span><b>' + sum(300) + '</b>대<small>300m 안</small></span><span><b>' + sum(1000) + '</b>대<small>1km 안</small></span></div>' +
+      '<button type="button" data-live="1" class="bigbtn">📺 실시간 영상 보는 곳</button></li>' +
+      (near.map(function (e, i) { var w = FS.dirTo(p, e.it); return '<li data-i="' + i + '"><div class="badge" style="background:#0f172a"><i style="transform:rotate(' + w.deg + 'deg)">↑</i></div><div class="li-main"><div class="li-name">' + w.ko + ' · 카메라 ' + e.n + '대</div><div class="li-why">누르면 지도에서 보여 드려요</div></div><div class="li-dist">' + FS.fmtDist(e.d) + '<small>' + FS.travelText(e.d) + '</small></div></li>'; }).join('') ||
+        '<li><div class="li-main"><div class="li-name">이 근처는 앱에 CCTV 자료가 없어요</div><div class="li-why">CCTV가 없다는 뜻은 아닙니다. ' + (FS.inKorea(p) ? '전국 자료를 날마다 이어 넣는 중이에요.' : '해외는 지도 사용자가 올린 것만 나와요.') + (st.more ? ' 다른 자료도 찾는 중…' : '') + '</div></div></li>');
+    $('#list').onclick = function (ev) { if (ev.target.closest('[data-live]')) return $('#live').showModal(); var li = ev.target.closest('li[data-i]'); if (li) pick(+li.dataset.i); };
+    $('#summary').textContent = 'CCTV ' + rows.length + '곳 · 가까운 순';
+    if (fit) fitRows(near, p);
   }
   function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
 
@@ -372,7 +408,7 @@
   function viewBox() { // 지도에서 실제로 보이는 네모(px)
     var h = $('#top').getBoundingClientRect().bottom, w = window.innerWidth, H = window.innerHeight;
     if (w >= 900) return { l: 412, t: h, r: w, b: H };
-    return { l: 0, t: h, r: w, b: H - Math.min($('#sheet').offsetHeight, H * 0.42) };
+    return { l: 0, t: h, r: w, b: H - $('#tabbar').offsetHeight - Math.min($('#sheet').offsetHeight, H * 0.36) };
   }
   function goTo(p, z) {
     var v = viewBox(), s = map.getSize(); z = z || map.getZoom();
@@ -510,18 +546,21 @@
       localStorage.setItem('fs_geo', JSON.stringify(geoCache)); return p;
     });
   }
-  function runQuery(text) {
+  function runQuery(text, at) {
     hideSuggest(); $('#q').blur();
     if (FS.asksMyCar(text)) { if (car) seeCar(); else toast('기억한 차 자리가 없어요. 차를 세우고 지도의 내 위치를 눌러 저장하세요', 4000); if (car) openMe(); return; }
     var q = FS.parseQuery(text);
-    recent = [text].concat(recent.filter(function (x) { return x !== text; })).slice(0, 6); localStorage.setItem('fs_recent', JSON.stringify(recent));
-    if (q.mode) st.mode = q.mode;
+    recent = [text].concat(recent.filter(function (x) { return x !== text; })).slice(0, 6); localStorage.setItem('fs_recent', JSON.stringify(recent)); countUse(text);
+    if (q.mode || q.cats.length) st.mode = q.mode || 'basic'; // 앞서 고른 「차박」 등이 남아 엉뚱한 결과가 나오지 않게
     st.cats = q.cats.length ? (st.mode === 'rest' ? MODE_CATS.rest.slice() : q.cats.slice()) : MODE_CATS[st.mode].slice();
     st.flags = { openNow: !!q.flags.openNow, open24: !!q.flags.open24, wheelchair: !!q.flags.wheelchair };
     renderChips();
-    var what = [FS.MODES[st.mode].ko].concat(q.cats.map(function (c) { return FS.CATS[c].ko; })).join(' · ');
+    var what = [modeKo(st.mode)].concat(q.cats.map(function (c) { return FS.CATS[c].ko; })).join(' · ');
     if (q.here || !q.place) {
-      var p = st.pos && st.follow ? st.pos : centerPos(); toast((st.follow ? '내 위치' : '지도 가운데') + ' 주변 ' + what); return search(p);
+      $('#sheet').classList.remove('low');
+      if (at === 'map') { st.follow = track = false; updateMe(); }
+      if (at === 'me') { if (!me) return locate(); st.follow = track = true; updateMe(); }
+      var p = st.follow ? me || st.pos || centerPos() : centerPos(); toast((st.follow ? '내 위치' : '지도 가운데') + ' 주변 ' + what); return search(p);
     }
     $('#summary').textContent = '“' + q.place + '” 위치를 찾는 중…'; $('#sheet').classList.add('loading');
     var my = ++st.seq; // 앞서 하던 검색은 멈춤
@@ -544,6 +583,54 @@
   $('#suggest').addEventListener('mousedown', function (ev) { ev.preventDefault(); }); // 누르는 동안 입력칸 포커스 유지
   $('#suggest').addEventListener('click', function (ev) { var b = ev.target.closest('[data-q]'); if (b) { $('#q').value = b.dataset.q; runQuery(b.dataset.q); } });
   $('#q').addEventListener('blur', function () { setTimeout(hideSuggest, 150); });
+
+  // ── v0.6.6 아래쪽 큰 단추 ──
+  $('#tabbar').addEventListener('click', function (ev) {
+    var b = ev.target.closest('button'); if (!b) return; var t = b.dataset.tab;
+    if (b.dataset.do === 'today') return openToday();
+    if (b.dataset.do === 'quick') return openQuick();
+    $('#sheet').classList.remove('low', 'tall');
+    st.mode = t === 'cctv' ? 'cctv' : 'basic'; st.cats = t === 'cctv' ? [] : [t]; st.flags = {}; renderChips(); $('#list').scrollTop = 0;
+    if (!st.pos || !st.lastQuery || st.cats.some(function (c) { return st.lastQuery.cats.indexOf(c) < 0; })) { if (st.lastQuery) { st.more = true; render(true); } search(st.pos || centerPos()); } else { // 있는 자료를 먼저 보여 주고 더 찾음
+      ++st.seq; $('#sheet').classList.remove('loading'); render(true); }
+  });
+
+  // ── v0.6.6 자주 찾기 모음 ── 쓴 횟수와 내가 만든 것은 이 휴대폰에만 저장
+  var TPL = [['🚨', '급한 화장실', '근처 급해요 화장실'], ['🅿️', '무료 주차', '근처 무료 주차장'], ['🚻', '열린 화장실', '근처 지금 열린 화장실'], ['📷', 'CCTV', '근처 CCTV'], ['🌙', '밤길 안심', '밤길 안심 화장실 주차장'], ['🚐', '차박·쉼', '근처 차박'],
+    ['🏪', '24시간 편의점', '근처 24시간 편의점'], ['🍚', '밥·카페', '근처 음식'], ['🛒', '대형마트', '근처 대형마트'], ['💧', '식수', '근처 식수'], ['🚿', '씻을 곳', '근처 샤워장'], ['⛺', '캠핑장·숙소', '근처 캠핑장'],
+    ['🌄', '풍경·쉴 곳', '근처 풍경'], ['♿', '휠체어 화장실', '근처 휠체어 화장실'], ['🚗', '내 차', '내 차']];
+  var tpl = { n: {}, mine: [] }, quickAt = 'me';
+  try { var tp = JSON.parse(localStorage.getItem('fs_tpl') || '{}'); if (tp.n && typeof tp.n === 'object') tpl.n = tp.n; if (Array.isArray(tp.mine)) tpl.mine = tp.mine.filter(function (x) { return typeof x === 'string'; }).slice(0, 12); } catch (e) { }
+  function saveTpl() { localStorage.setItem('fs_tpl', JSON.stringify(tpl)); }
+  function countUse(q) {
+    tpl.n[q] = (tpl.n[q] || 0) + 1; var ks = Object.keys(tpl.n);
+    if (ks.length > 60) { ks.sort(function (a, b) { return tpl.n[a] - tpl.n[b]; }).slice(0, 20).forEach(function (k) { if (k !== q) delete tpl.n[k]; }); }
+    saveTpl();
+  }
+  function tile(q, del) {
+    var k = TPL.filter(function (x) { return x[2] === q; })[0];
+    return '<div class="tile"><button type="button" data-q="' + esc(q) + '"><i>' + (k ? k[0] : '⭐') + '</i>' + esc(k ? k[1] : q) + '</button>' + (del ? '<button type="button" class="tdel" data-del="' + esc(q) + '" aria-label="' + esc(q) + ' 지우기">✕</button>' : '') + '</div>';
+  }
+  function openQuick() {
+    var often = Object.keys(tpl.n).filter(function (q) { return tpl.n[q] >= 2 && tpl.mine.indexOf(q) < 0; }).sort(function (a, b) { return tpl.n[b] - tpl.n[a]; }).slice(0, 3);
+    $('#quickBody').innerHTML = '<div class="seg"><button type="button" data-at="me" aria-pressed="' + (quickAt === 'me') + '">📍 내 주변</button><button type="button" data-at="map" aria-pressed="' + (quickAt === 'map') + '">🗺️ 지도 보는 곳</button></div>' +
+      (often.length ? '<h4>자주 찾은 것</h4><div class="tiles">' + often.map(function (q) { return tile(q); }).join('') + '</div>' : '') +
+      (tpl.mine.length ? '<h4>내가 만든 것</h4><div class="tiles">' + tpl.mine.map(function (q) { return tile(q, true); }).join('') + '</div>' : '') +
+      '<h4>빠른 찾기</h4><div class="tiles">' + TPL.map(function (x) { return tile(x[2]); }).join('') + '</div>' +
+      '<h4>나만의 단추 만들기</h4><form id="tplForm" class="row"><input id="tplText" maxlength="30" aria-label="찾을 말" placeholder="예: 속초 무료 주차장"><button type="submit">추가</button></form>';
+    if (!$('#quick').open) { $('#quick').showModal(); $('#quick').scrollTop = 0; }
+  }
+  $('#quickBody').addEventListener('click', function (ev) {
+    var b = ev.target.closest('button'); if (!b) return; var d = b.dataset;
+    if (d.at) { quickAt = d.at; openQuick(); }
+    else if (d.del) { tpl.mine = tpl.mine.filter(function (q) { return q !== d.del; }); saveTpl(); openQuick(); }
+    else if (d.q) { $('#quick').close(); $('#q').value = d.q === '내 차' ? '' : d.q; runQuery(d.q, quickAt); }
+  });
+  $('#quickBody').addEventListener('submit', function (ev) {
+    ev.preventDefault(); var t = $('#tplText').value.trim(); if (!t) return;
+    if (tpl.mine.length >= 12) return toast('12개까지 만들 수 있어요. 안 쓰는 것을 지워 주세요');
+    if (tpl.mine.indexOf(t) < 0) tpl.mine.push(t); saveTpl(); openQuick();
+  });
 
   // ── 목록 시트 ──
   $('#grip').onclick = $('#summary').onclick = function () { var c = $('#sheet').classList; if (c.contains('tall')) { c.remove('tall'); c.add('low'); } else if (c.contains('low')) c.remove('low'); else c.add('tall'); };
@@ -834,7 +921,7 @@
   renderChips();
   if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(function () { });
   var u = new URLSearchParams(location.search);
-  if (u.get('lat') && u.get('lon')) { var p0 = { lat: +u.get('lat'), lon: +u.get('lon') }; if (u.get('mode') && FS.MODES[u.get('mode')]) { st.mode = u.get('mode'); st.cats = MODE_CATS[st.mode].slice(); renderChips(); } goTo(p0, 15); search(p0); }
+  if (u.get('lat') && u.get('lon')) { var p0 = { lat: +u.get('lat'), lon: +u.get('lon') }; if (u.get('mode') && MODE_CATS[u.get('mode')]) { st.mode = u.get('mode'); st.cats = MODE_CATS[st.mode].slice(); renderChips(); } goTo(p0, 15); search(p0); }
   else locate();
   if (u.get('today') != null) openToday(u.get('today') || 'course');
   window.__fs = st; window.__td = td; // 시험용
