@@ -1838,5 +1838,173 @@
    "wash"
   ],
   "cc": "TW"
+ },
+ {
+  "name": "무이네",
+  "lat": 10.945,
+  "lon": 108.27,
+  "radius": 7000,
+  "date": "2026-12-21",
+  "count": 454,
+  "cats": [
+   "parking",
+   "toilet",
+   "lodging",
+   "water",
+   "convenience",
+   "mart",
+   "food",
+   "cctv",
+   "spot",
+   "wash"
+  ],
+  "cc": "VN"
+ },
+ {
+  "name": "말라카",
+  "lat": 2.195,
+  "lon": 102.248,
+  "radius": 3000,
+  "date": "2026-12-21",
+  "count": 1311,
+  "cats": [
+   "parking",
+   "toilet",
+   "lodging",
+   "water",
+   "convenience",
+   "mart",
+   "food",
+   "cctv",
+   "spot",
+   "wash"
+  ],
+  "cc": "MY"
+ },
+ {
+  "name": "자카르타",
+  "lat": -6.175,
+  "lon": 106.827,
+  "radius": 3500,
+  "date": "2026-12-21",
+  "count": 1529,
+  "cats": [
+   "parking",
+   "toilet",
+   "lodging",
+   "water",
+   "convenience",
+   "mart",
+   "food",
+   "cctv",
+   "spot",
+   "wash"
+  ],
+  "cc": "ID"
+ },
+ {
+  "name": "타슈켄트",
+  "lat": 41.311,
+  "lon": 69.279,
+  "radius": 4000,
+  "date": "2026-12-21",
+  "count": 2670,
+  "cats": [
+   "parking",
+   "toilet",
+   "lodging",
+   "water",
+   "convenience",
+   "mart",
+   "food",
+   "cctv",
+   "spot",
+   "wash"
+  ],
+  "cc": "UZ"
+ },
+ {
+  "name": "괌투몬",
+  "lat": 13.508,
+  "lon": 144.802,
+  "radius": 5000,
+  "date": "2026-12-21",
+  "count": 546,
+  "cats": [
+   "parking",
+   "toilet",
+   "lodging",
+   "water",
+   "convenience",
+   "mart",
+   "food",
+   "cctv",
+   "spot",
+   "wash"
+  ],
+  "cc": "GU"
+ },
+ {
+  "name": "시안",
+  "lat": 34.26,
+  "lon": 108.945,
+  "radius": 4000,
+  "date": "2026-12-21",
+  "count": 1004,
+  "cats": [
+   "parking",
+   "toilet",
+   "lodging",
+   "water",
+   "convenience",
+   "mart",
+   "food",
+   "cctv",
+   "spot",
+   "wash"
+  ],
+  "cc": "CN"
+ },
+ {
+  "name": "콜롬보",
+  "lat": 6.927,
+  "lon": 79.85,
+  "radius": 3500,
+  "date": "2026-12-21",
+  "count": 900,
+  "cats": [
+   "parking",
+   "toilet",
+   "lodging",
+   "water",
+   "convenience",
+   "mart",
+   "food",
+   "cctv",
+   "spot",
+   "wash"
+  ],
+  "cc": "LK"
+ },
+ {
+  "name": "로스앤젤레스",
+  "lat": 34.05,
+  "lon": -118.247,
+  "radius": 2500,
+  "date": "2026-12-21",
+  "count": 1687,
+  "cats": [
+   "parking",
+   "toilet",
+   "lodging",
+   "water",
+   "convenience",
+   "mart",
+   "food",
+   "cctv",
+   "spot",
+   "wash"
+  ],
+  "cc": "US"
  }
 ]
