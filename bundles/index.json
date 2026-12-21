@@ -1796,5 +1796,47 @@
    "wash"
   ],
   "cc": "JP"
+ },
+ {
+  "name": "타이둥",
+  "lat": 22.755,
+  "lon": 121.15,
+  "radius": 4000,
+  "date": "2026-12-21",
+  "count": 558,
+  "cats": [
+   "parking",
+   "toilet",
+   "lodging",
+   "water",
+   "convenience",
+   "mart",
+   "food",
+   "cctv",
+   "spot",
+   "wash"
+  ],
+  "cc": "TW"
+ },
+ {
+  "name": "컨딩",
+  "lat": 21.946,
+  "lon": 120.798,
+  "radius": 6000,
+  "date": "2026-12-21",
+  "count": 279,
+  "cats": [
+   "parking",
+   "toilet",
+   "lodging",
+   "water",
+   "convenience",
+   "mart",
+   "food",
+   "cctv",
+   "spot",
+   "wash"
+  ],
+  "cc": "TW"
  }
 ]
