@@ -91,3 +91,19 @@ dialog .btnlike{display:inline-block;background:#e5e7eb;color:var(--ink);padding
 .rule button{border:0;background:none;padding:0;color:inherit;font:inherit;font-weight:700;text-decoration:underline}
 @media (min-width:900px){#btnCourseOff{bottom:24px}}
 @media (min-width:900px){#sheet{left:12px;right:auto;width:400px;top:150px;height:auto;bottom:12px;border-radius:16px}#sheet.low,#sheet.tall{height:auto}#toast{bottom:40px}}
+/* v0.6.5 내 위치 */
+#btnLocate.on{background:#e11d48!important;color:#fff!important}
+#btnMe{position:fixed;z-index:999;border:2px solid #fff;border-radius:999px;padding:9px 15px;background:#e11d48;color:#fff;box-shadow:0 2px 8px rgba(0,0,0,.35);font-size:14px;font-weight:700}
+#btnMe i{display:inline-block;font-style:normal}
+.me i{position:absolute;display:block;border-radius:50%}
+.me-dot{left:-12px;top:-12px;width:24px;height:24px;background:#e11d48;border:4px solid #fff;box-shadow:0 0 0 2px #be123c,0 2px 8px rgba(0,0,0,.5)}
+.me-pulse{left:-32px;top:-32px;width:64px;height:64px;background:#e11d48;opacity:.3;animation:mep 2s ease-out infinite}
+.me .me-dir{display:none;left:-11px;top:-36px;width:22px;height:22px;border-radius:0;background:#be123c;clip-path:polygon(50% 0,100% 100%,50% 72%,0 100%);transform-origin:11px 36px}
+.me-name{position:absolute;top:19px;left:0;transform:translateX(-50%);white-space:nowrap;background:#be123c;color:#fff;border:2px solid #fff;border-radius:999px;padding:3px 9px;font:700 13px/1.2 system-ui,sans-serif;box-shadow:0 1px 4px rgba(0,0,0,.4)}
+@keyframes mep{0%{transform:scale(.35);opacity:.5}100%{transform:scale(1);opacity:0}}
+@media (prefers-reduced-motion:reduce){.me-pulse{animation:none}}
+.me-dot,.me-name{pointer-events:auto;cursor:pointer}
+.car{width:36px;height:36px;border-radius:50%;background:#fff;border:3px solid #be123c;display:flex;align-items:center;justify-content:center;font-size:18px;box-shadow:0 1px 5px rgba(0,0,0,.4)}
+.meaddr{font-size:17px;font-weight:700;margin:6px 0}
+.mebtn{margin:10px 0}.mebtn button{padding:11px 6px}
+#carMemo{width:100%;font-size:16px;padding:10px 12px;border:1px solid var(--line);border-radius:10px}

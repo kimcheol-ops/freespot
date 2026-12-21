@@ -82,7 +82,7 @@
   var layer = L.layerGroup().addTo(map), cctvLayer = L.layerGroup().addTo(map), cctvCanvas = L.canvas({ padding: .3 }), meMarker = null;
   map.on('moveend', function () {
     if (!st.lastQuery || $('#sheet').classList.contains('loading')) return;
-    var c = map.getCenter(); var d = FS.haversine(st.lastQuery.pos, { lat: c.lat, lon: c.lng });
+    var d = FS.haversine(st.lastQuery.pos, centerPos());
     $('#btnHere').hidden = d < st.lastQuery.radius * 0.4;
   });
 
@@ -227,7 +227,7 @@
       $('#btnHere').hidden = true;
       if (r.src.bundle) toast('미리 받아 둔 지역 자료 사용: ' + r.src.bundle, 2500);
       if (r.src.offline) toast('인터넷이 안 돼서 ' + Math.round(r.src.age / 60000) + '분 전 저장 자료를 보여 줍니다', 4000);
-      st.more = !!r.src.refresh; render(true);
+      st.more = !!r.src.refresh; render(!opts.quiet); // 움직이며 다시 찾을 때는 보던 지도를 건드리지 않음
       // 저장본이 10분 넘었으면 화면은 그대로 두고 뒤에서 최신 자료로 바꿈
       if (r.src.refresh) loadLive(p, r.radius, cats, true).then(function (fresh) {
         if (my !== st.seq) return;
@@ -293,7 +293,9 @@
     $('#summary').textContent = (st.mode === 'rest' ? '쉼 세트 ' : '') + rows.length + '곳 · 무료 ' + nFree + (dropped ? ' · 조건 밖 ' + dropped : '') + ' · 반경 ' + FS.fmtDist(st.lastQuery ? st.lastQuery.radius : 0);
     if (fit && rows.length) {
       var b = L.latLngBounds(rows.slice(0, 12).map(function (e) { return [e.it.lat, e.it.lon]; }).concat([[p.lat, p.lon]]));
-      map.fitBounds(b, { paddingTopLeft: [20, 150], paddingBottomRight: [20, window.innerHeight * 0.42] , maxZoom: 17 });
+      var v = viewBox();
+      if (track) rows.slice(0, 12).forEach(function (e) { b.extend([2 * p.lat - e.it.lat, 2 * p.lon - e.it.lon]); }); // 내 위치를 한가운데로
+      map.fitBounds(b, { paddingTopLeft: [v.l + 20, v.t + 16], paddingBottomRight: [20, window.innerHeight - v.b + 16], maxZoom: 17, animate: false });
     }
   }
   function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }
@@ -360,31 +362,130 @@
   }
   $('#favList').onclick = function (ev) {
     var li = ev.target.closest('[data-f]'); if (!li) return; var f = favs[+li.dataset.f];
-    $('#menu').close(); st.follow = false; map.setView([f.lat, f.lon], 16); search({ lat: f.lat, lon: f.lon });
+    $('#menu').close(); st.follow = false; track = false; goTo(f, 16); search({ lat: f.lat, lon: f.lon });
   };
 
   // ── 내 위치 ──
-  function setMe(p) {
-    if (!meMarker) meMarker = L.circleMarker([p.lat, p.lon], { radius: 8, color: '#fff', weight: 3, fillColor: '#2563eb', fillOpacity: 1 }).addTo(map);
-    else meMarker.setLatLng([p.lat, p.lon]);
+  // v0.6.5 내 위치는 다른 표시 위에 그리고, 위 단추줄과 아래 목록에 가리지 않는 곳에 놓음
+  map.createPane('me').style.zIndex = 640; map.getPane('me').style.pointerEvents = 'none';
+  var me = null, meInfo = null, meCircle = null, track = false, watchId = null, watchOn = false;
+  function viewBox() { // 지도에서 실제로 보이는 네모(px)
+    var h = $('#top').getBoundingClientRect().bottom, w = window.innerWidth, H = window.innerHeight;
+    if (w >= 900) return { l: 412, t: h, r: w, b: H };
+    return { l: 0, t: h, r: w, b: H - Math.min($('#sheet').offsetHeight, H * 0.42) };
   }
-  var watchId = null;
+  function goTo(p, z) {
+    var v = viewBox(), s = map.getSize(); z = z || map.getZoom();
+    map.setView(map.unproject(map.project([p.lat, p.lon], z).subtract([(v.l + v.r - s.x) / 2, (v.t + v.b - s.y) / 2]), z), z, { animate: false }); // 움직이는 중에 온 다음 이동을 지도가 버리지 않게
+  }
+  function setMe(c) {
+    var p = { lat: c.latitude, lon: c.longitude }, acc = c.accuracy || 0, ll = [p.lat, p.lon], rough = acc > 100;
+    if (!meMarker) {
+      meMarker = L.marker(ll, { pane: 'me', title: '내 위치', icon: L.divIcon({ className: 'me', iconSize: [0, 0], html: '<i class="me-pulse"></i><i class="me-dir"></i><i class="me-dot"></i><b class="me-name"></b>' }) }).addTo(map).on('click', openMe);
+      meCircle = L.circle(ll, { radius: 0, color: '#e11d48', weight: 1, opacity: .5, fillColor: '#e11d48', fillOpacity: .1, interactive: false }).addTo(map);
+    }
+    me = p; meInfo = { acc: acc, t: Date.now() }; meMarker.setLatLng(ll); meCircle.setLatLng(ll).setRadius(acc > 15 ? Math.min(acc, 3000) : 0);
+    var el = meMarker.getElement(), moving = c.heading != null && !isNaN(c.heading) && c.speed > 0.8;
+    el.querySelector('.me-name').textContent = rough ? '내 위치(대략)' : '내 위치';
+    el.querySelector('.me-dir').style.display = moving ? 'block' : 'none';
+    if (moving) el.querySelector('.me-dir').style.transform = 'rotate(' + Math.round(c.heading) + 'deg)';
+    if (track && !meSeen(36)) goTo(p); else updateMe();
+    return p;
+  }
+  function meSeen(pad) { var v = viewBox(), q = map.latLngToContainerPoint([me.lat, me.lon]); return q.x >= v.l + pad && q.x <= v.r - pad && q.y >= v.t + pad && q.y <= v.b - pad; }
+  function updateMe() { // 화면 밖이면 방향과 거리를 단추로 알려 줌
+    var b = $('#btnMe'); if (!me) return;
+    $('#btnLocate').classList.toggle('on', track); b.hidden = meSeen(0); if (b.hidden) return;
+    var v = viewBox(), q = map.latLngToContainerPoint([me.lat, me.lon]), a = Math.atan2(q.y - (v.t + v.b) / 2, q.x - (v.l + v.r) / 2) * 180 / Math.PI;
+    b.style.bottom = window.innerHeight - v.b + 12 + 'px'; b.style.left = v.l + 12 + 'px';
+    b.innerHTML = '<i style="transform:rotate(' + Math.round(a) + 'deg)">➤</i> 내 위치 ' + FS.fmtDist(FS.haversine(centerPos(), me));
+  }
+  map.on('moveend', updateMe); window.addEventListener('resize', updateMe);
+  map.on('dragstart', function () { track = false; updateMe(); });
+  $('#btnMe').onclick = function () { track = true; goTo(me, Math.max(map.getZoom(), 15)); updateMe(); };
+  function startWatch() {
+    if (watchId != null || !watchOn || document.hidden) return;
+    watchId = navigator.geolocation.watchPosition(function (w) {
+      var cur = { pos: setMe(w.coords), t: Date.now() };
+      var kmh = w.coords.speed != null ? w.coords.speed * 3.6 : null;
+      if (st.follow && FS.shouldRequery(st.lastQuery, cur, FS.PARAMS)) search(cur.pos, { radius: FS.radiusForSpeed(kmh, FS.PARAMS), quiet: true });
+    }, function () { }, { enableHighAccuracy: true, maximumAge: 10000 });
+  }
+  document.addEventListener('visibilitychange', function () { // 화면을 껐을 때는 위치 찾기를 쉬어 배터리를 아낌
+    if (document.hidden) { if (watchId != null) navigator.geolocation.clearWatch(watchId); watchId = null; } else startWatch();
+  });
   function locate() {
     if (!navigator.geolocation) { toast('이 기기는 위치를 알 수 없어요. 검색을 써 주세요'); search(centerPos()); return; }
+    if (me) { track = true; goTo(me, 16); } // 아는 위치를 먼저 보여 주고 다시 잼
     toast('내 위치를 찾는 중…');
     navigator.geolocation.getCurrentPosition(function (g) {
-      var p = { lat: g.coords.latitude, lon: g.coords.longitude }; setMe(p); map.setView([p.lat, p.lon], 15); search(p);
-      if (watchId == null) watchId = navigator.geolocation.watchPosition(function (w) {
-        var cur = { pos: { lat: w.coords.latitude, lon: w.coords.longitude }, t: Date.now() }; setMe(cur.pos);
-        var kmh = w.coords.speed != null ? w.coords.speed * 3.6 : null;
-        if (st.follow && FS.shouldRequery(st.lastQuery, cur, FS.PARAMS)) search(cur.pos, { radius: FS.radiusForSpeed(kmh, FS.PARAMS) });
-      }, null, { enableHighAccuracy: false, maximumAge: 30000 });
-      st.follow = true;
-    }, function () { toast('위치 권한이 없어 지도 가운데로 찾습니다'); search(centerPos()); }, { enableHighAccuracy: true, timeout: 10000, maximumAge: 60000 });
+      track = false; var p = setMe(g.coords), acc = g.coords.accuracy || 0; track = true;
+      goTo(p, acc > 1000 ? 13 : acc > 300 ? 15 : 16); updateMe(); search(p); st.follow = true; watchOn = true; startWatch();
+      if (acc > 100) toast('위치가 대략적이에요(약 ' + FS.fmtDist(acc) + ' 안). 휴대폰 위치 설정에서 "정확한 위치"를 켜 보세요', 4500);
+    }, function (e) {
+      if (me) { toast('새 위치를 못 받아 마지막 위치를 보여 드려요'); return; }
+      toast(e && e.code === 1 ? '위치 권한이 없어 지도 가운데로 찾습니다' : '위치를 찾지 못해 지도 가운데로 찾습니다'); search(centerPos());
+    }, { enableHighAccuracy: true, timeout: 10000, maximumAge: 10000 });
   }
-  function centerPos() { var c = map.getCenter(); return { lat: c.lat, lon: c.lng }; }
+  function centerPos() { var v = viewBox(), c = map.containerPointToLatLng([(v.l + v.r) / 2, (v.t + v.b) / 2]); return { lat: c.lat, lon: c.lng }; }
   $('#btnLocate').onclick = locate;
-  $('#btnHere').onclick = function () { st.follow = false; search(centerPos()); };
+
+  // ── v0.6.5 내 위치 카드 · 차 세운 자리 ── 차 자리는 이 휴대폰에만 저장
+  var car = null, carMarker = null, addr = null;
+  try { car = JSON.parse(localStorage.getItem('fs_car') || 'null'); if (car && !(isFinite(car.lat) && isFinite(car.lon))) car = null; } catch (e) { car = null; }
+  function drawCar() {
+    if (carMarker) carMarker.remove(); carMarker = null;
+    if (car) carMarker = L.marker([car.lat, car.lon], { title: '내 차', zIndexOffset: 5000, icon: L.divIcon({ className: '', iconSize: [36, 36], html: '<div class="car">🚗</div>' }) }).addTo(map).on('click', openMe);
+  }
+  function saveCar(c) { car = c; if (c) localStorage.setItem('fs_car', JSON.stringify(c)); else localStorage.removeItem('fs_car'); drawCar(); }
+  function walkTo(p, name) {
+    return (FS.inKorea(p) ? '<a target="_blank" rel="noopener" href="https://map.kakao.com/link/to/' + encodeURIComponent(name) + ',' + p.lat + ',' + p.lon + '">카카오맵으로 가기</a>' : '') +
+      '<a target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&travelmode=walking&destination=' + p.lat + ',' + p.lon + '">구글로 가기</a>';
+  }
+  function fetchAddr(p) { // 카드를 열 때만, 30m 넘게 움직였을 때만 물어봄
+    if (addr && FS.haversine(addr.p, p) < 30) return Promise.resolve(addr.text);
+    var wait1 = Math.max(0, 1100 - (Date.now() - lastGeo)); lastGeo = Date.now() + wait1;
+    return new Promise(function (r) { setTimeout(r, wait1); }).then(function () {
+      return fetch('https://nominatim.openstreetmap.org/reverse?format=json&zoom=18&accept-language=ko&lat=' + p.lat.toFixed(5) + '&lon=' + p.lon.toFixed(5));
+    }).then(function (r) { if (!r.ok) throw 0; return r.json(); }).then(function (j) {
+      if (!j.display_name) throw 0; var a = j.display_name.split(', ');
+      var t = FS.inKorea(p) ? a.filter(function (x) { return x !== '대한민국' && !/^\d{5}$/.test(x); }).reverse().join(' ') : j.display_name; addr = { p: p, text: t }; return t;
+    });
+  }
+  function openMe() {
+    var h = '<h3>내 위치</h3>', at = me;
+    if (me) {
+      var pos = me.lat.toFixed(5) + ', ' + me.lon.toFixed(5);
+      h += '<p id="meAddr" class="meaddr">주소를 찾는 중…</p><p class="small">좌표 ' + pos + ' · 오차 약 ' + FS.fmtDist(meInfo.acc) + ' · ' + FS.agoText(Date.now() - meInfo.t) + ' 잼</p>' +
+        '<div class="go2 mebtn"><button data-m="share">🔗 내 위치 보내기</button><button data-m="park">🚗 여기에 차 세웠어요</button></div>' +
+        (FS.inKorea(me) ? '<p class="small">급할 때 <a href="tel:119">119</a>에 전화해 위 주소나 좌표를 읽어 주세요. 주소는 가까운 곳으로 어림한 것이라 조금 다를 수 있어요.</p>' : '');
+    } else h += '<p>아직 내 위치를 몰라요. 위쪽 ◎ 단추를 눌러 주세요.</p>';
+    if (car) h += '<h4>🚗 내 차</h4><p>' + (me ? '여기서 <b>' + FS.fmtDist(FS.haversine(me, car)) + '</b> · ' + FS.travelText(FS.haversine(me, car)) + ' · ' : '') + FS.agoText(Date.now() - car.t) + ' 세움</p>' +
+      (car.acc > 50 ? '<p class="small">세울 때 위치 오차가 약 ' + FS.fmtDist(car.acc) + '였어요. 아래 메모를 함께 보세요.</p>' : '') +
+      '<input id="carMemo" maxlength="60" aria-label="차 자리 메모" placeholder="층·기둥 번호 (예: 지하 2층 B14)" value="' + esc(car.memo || '') + '"><div class="go">' + walkTo(car, '내 차') + '</div>' +
+      '<div class="go2 mebtn"><button data-m="see">지도에서 보기</button><button data-m="gone">차 뺐어요</button></div>';
+    $('#meBody').innerHTML = h; if (!$('#meCard').open) $('#meCard').showModal();
+    if ($('#carMemo')) $('#carMemo').oninput = function () { car.memo = this.value; localStorage.setItem('fs_car', JSON.stringify(car)); };
+    if (me) fetchAddr(at).then(function (t) { return t; }, function () { return '주소를 못 받았어요. 아래 좌표를 써 주세요'; }).then(function (t) { if ($('#meAddr') && me === at || $('#meAddr') && FS.haversine(at, me) < 30) $('#meAddr').textContent = t; });
+  }
+  $('#meBody').addEventListener('click', function (ev) {
+    var b = ev.target.closest('[data-m]'); if (!b) return; var m = b.dataset.m;
+    if (m === 'park') {
+      if (car && !confirm('앞서 기억한 차 자리를 지금 자리로 바꿀까요?')) return;
+      saveCar({ lat: me.lat, lon: me.lon, acc: meInfo.acc, t: Date.now(), memo: '' }); openMe(); toast('차 자리를 기억했어요');
+    } else if (m === 'gone') { saveCar(null); openMe(); toast('차 자리를 지웠어요'); }
+    else if (m === 'see') { $('#meCard').close(); seeCar(); }
+    else if (m === 'share') {
+      var t = '저 지금 여기 있어요. ' + (addr && FS.haversine(addr.p, me) < 30 ? addr.text + ' ' : '') + 'https://www.google.com/maps?q=' + me.lat.toFixed(5) + ',' + me.lon.toFixed(5);
+      if (navigator.share) navigator.share({ text: t }).catch(function () { });
+      else if (navigator.clipboard) navigator.clipboard.writeText(t).then(function () { toast('글을 복사했어요. 메시지에 붙여 보내세요', 4000); }, function () { prompt('복사해 쓰세요', t); });
+      else prompt('복사해 쓰세요', t);
+    }
+  });
+  function seeCar() { track = false; goTo(car, 17); updateMe(); }
+  $('#btnMeCard').onclick = function () { $('#menu').close(); openMe(); };
+  drawCar();
+  $('#btnHere').onclick = function () { st.follow = track = false; updateMe(); search(centerPos()); };
 
   // ── 장소 검색(Nominatim, 무료·초당 1회) ──
   // v0.3 말로 찾기: 「정선 무료 화장실」「근처 24시간 편의점」「급해요」
@@ -410,7 +511,9 @@
     });
   }
   function runQuery(text) {
-    var q = FS.parseQuery(text); hideSuggest(); $('#q').blur();
+    hideSuggest(); $('#q').blur();
+    if (FS.asksMyCar(text)) { if (car) seeCar(); else toast('기억한 차 자리가 없어요. 차를 세우고 지도의 내 위치를 눌러 저장하세요', 4000); if (car) openMe(); return; }
+    var q = FS.parseQuery(text);
     recent = [text].concat(recent.filter(function (x) { return x !== text; })).slice(0, 6); localStorage.setItem('fs_recent', JSON.stringify(recent));
     if (q.mode) st.mode = q.mode;
     st.cats = q.cats.length ? (st.mode === 'rest' ? MODE_CATS.rest.slice() : q.cats.slice()) : MODE_CATS[st.mode].slice();
@@ -425,7 +528,7 @@
     geocode(q.place).then(function (p) {
       if (my !== st.seq) return;
       if (!p) { $('#sheet').classList.remove('loading'); render(); return toast('“' + q.place + '”을(를) 못 찾았어요. 지명을 바꿔 보세요'); }
-      st.follow = false; map.setView([p.lat, p.lon], 15); toast(q.place + ' · ' + what); search(p);
+      st.follow = false; track = false; goTo(p, 15); toast(q.place + ' · ' + what); search(p);
     }).catch(function () { if (my !== st.seq) return; $('#sheet').classList.remove('loading'); render(); toast('지명 검색 서버가 응답하지 않습니다'); });
   }
   $('#searchForm').onsubmit = function (ev) { ev.preventDefault(); var t = $('#q').value.trim(); if (t) runQuery(t); };
@@ -678,7 +781,7 @@
     else if (d.do === 'tell') tellSomeone();
     else if (d.dest) { $('#tpTo').value = d.dest; runTrip(); }
     else if (d.say) speak(+d.say, d.lang);
-    else if (d.do === 'goto') { var g = td.trip.to; $('#today').close(); st.follow = false; map.setView([g.lat, g.lon], 15); search({ lat: g.lat, lon: g.lon }); }
+    else if (d.do === 'goto') { var g = td.trip.to; $('#today').close(); st.follow = false; track = false; goTo(g, 15); search({ lat: g.lat, lon: g.lon }); }
     else if (d.s) stopDetail(td.course.stops[+d.s]);
     else if (d.won) $('#svWon').value = d.won;
     else if (d.feel) { td.feel = td.feel === +d.feel ? 0 : +d.feel; b.parentNode.querySelectorAll('[data-feel]').forEach(function (x) { x.setAttribute('aria-pressed', +x.dataset.feel === td.feel); }); }
@@ -731,7 +834,7 @@
   renderChips();
   if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(function () { });
   var u = new URLSearchParams(location.search);
-  if (u.get('lat') && u.get('lon')) { var p0 = { lat: +u.get('lat'), lon: +u.get('lon') }; if (u.get('mode') && FS.MODES[u.get('mode')]) { st.mode = u.get('mode'); st.cats = MODE_CATS[st.mode].slice(); renderChips(); } map.setView([p0.lat, p0.lon], 15); search(p0); }
+  if (u.get('lat') && u.get('lon')) { var p0 = { lat: +u.get('lat'), lon: +u.get('lon') }; if (u.get('mode') && FS.MODES[u.get('mode')]) { st.mode = u.get('mode'); st.cats = MODE_CATS[st.mode].slice(); renderChips(); } goTo(p0, 15); search(p0); }
   else locate();
   if (u.get('today') != null) openToday(u.get('today') || 'course');
   window.__fs = st; window.__td = td; // 시험용

@@ -667,6 +667,10 @@
     return out;
   }
 
+  /** 「내 차」「차 세운 곳」을 묻는 말인가. 「내 차박 자리」 같은 말은 아님 */
+  function asksMyCar(text) { return /(^|\s)내\s?차(?!박)|차\s?세운|세워\s?둔\s?(차|곳)|(^|\s)내\s?주차\s?(자리|위치)/.test(text); }
+  function agoText(ms) { var m = Math.max(0, Math.floor(ms / 60000)), h = Math.floor(m / 60); return m < 1 ? '방금' : m < 60 ? m + '분 전' : h < 24 ? h + '시간 ' + (m % 60 ? m % 60 + '분 ' : '') + '전' : Math.floor(h / 24) + '일 전'; }
+
   /** 걸어서·차로 걸리는 시간(직선거리 × 굽은 길 1.3) */
   function travelText(m) {
     var road = m * 1.3, walk = Math.max(1, Math.round(road / 75)), car = Math.max(1, Math.round(road / 500));
@@ -686,7 +690,7 @@
   }
 
   var api = {
-    parseQuery: parseQuery, travelText: travelText, cacheFind: cacheFind,
+    parseQuery: parseQuery, asksMyCar: asksMyCar, agoText: agoText, travelText: travelText, cacheFind: cacheFind,
     fetchHedged: fetchHedged,
     CATS: CATS, FEE_KO: FEE_KO, OWNER_KO: OWNER_KO, ACCESS_KO: ACCESS_KO, PARAMS: PARAMS, PARAMS_V01: PARAMS_V01, cloneParams: cloneParams, MODES: MODES,
     haversine: haversine, fmtDist: fmtDist, inKorea: inKorea, isOpenAt: isOpenAt, is24h: is24h,
@@ -695,7 +699,7 @@
     dedupe: dedupe, confidence: confidence, buildIndex: buildIndex, nearby: nearby, safety: safety,
     evaluate: evaluate, rank: rank, restCombos: restCombos, shouldRequery: shouldRequery, nextRadius: nextRadius, radiusForSpeed: radiusForSpeed, markFeeDoubt: markFeeDoubt,
     OVERPASS_ENDPOINTS: OVERPASS_ENDPOINTS, buildOverpassQuery: buildOverpassQuery, fetchWithFallback: fetchWithFallback,
-    version: '0.6.4', cityOf: cityOf
+    version: '0.6.5', cityOf: cityOf
   };
   root.FS = api;
   if (typeof module !== 'undefined') module.exports = api;
