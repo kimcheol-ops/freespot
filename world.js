@@ -124,6 +124,9 @@
     return (airports || []).filter(function (a) { return Math.abs(a[2] - p.lat) < 3; }).map(function (a) { var d = FS.haversine(p, { lat: a[2], lon: a[3] }); return { code: a[0], name: a[1], lat: a[2], lon: a[3], cc: a[4], big: a[5], d: d, s: d + (a[5] ? 0 : 60000) }; })
       .filter(function (a) { return a.d < 250000; }).sort(function (x, y) { return x.s - y.s; }).slice(0, n || 1);
   }
+  // 도시에 공항이 여럿일 때 장거리 국제선이 다니는 쪽(v0.7)
+  var HUB = ' CDG JFK LHR FCO MXP LAX SFO SEA LAS HNL YVR YYZ SYD MEL BNE AKL BCN MAD LIS BER MUC FRA VIE ZRH PRG BUD AMS BRU ATH IST CPH ARN OSL HEL KEF DXB CGK SPN CMB ';
+  function hubFirst(l) { return l.filter(function (x) { return HUB.indexOf(' ' + x.code + ' ') >= 0; })[0] || l[0]; }
   function roadMin(m) { return Math.round(m * 1.3 / 1000 / 60 * 60); } // 어림: 시속 60km
 
   /** 출발·도착 → { land, flights, ferries } (모두 어림. 편성·요금은 모름) */
@@ -132,9 +135,9 @@
     if (d > 120000) {
       var A = airportsNear(from, airports, 1)[0], B = airportsNear(to, airports, 1)[0];
       // 국제선은 큰 공항끼리만(작은 공항은 국제선이 거의 없음)
-      if (ca !== cb) { A = airportsNear(from, airports, 12).filter(function (x) { return x.big && x.cc === ca && x.code !== 'GMP'; })[0] || A; B = airportsNear(to, airports, 8).filter(function (x) { return x.big && x.cc === cb; })[0] || B; }
+      if (ca !== cb) { A = airportsNear(from, airports, 12).filter(function (x) { return x.big && x.cc === ca && x.code !== 'GMP'; })[0] || A; B = hubFirst(airportsNear(to, airports, 12).filter(function (x) { return (x.big || HUB.indexOf(' ' + x.code + ' ') >= 0) && x.cc === cb; })) || B; }
       if (A && B && A.code !== B.code) {
-        var fd = FS.haversine(A, B), air = Math.round(fd / 1000 / 750 * 60 + 40);
+        var fd = FS.haversine(A, B), air = Math.round(fd / 1000 / 750 * 60 + 40) + (ca === 'KR' && fd > 7000000 && B.lon < 30 && B.lon > -25 ? 90 : 0); // 유럽 가는 길은 돌아가서 더 걸림
         out.flights.push({ from: A, to: B, air: air, total: roadMin(A.d) + (ca === cb ? 60 : 120) + air + (ca === cb ? 20 : 50) + roadMin(B.d),
           url: 'https://www.google.com/travel/flights?hl=ko&q=' + encodeURIComponent('Flights from ' + A.code + ' to ' + B.code) });
       }
