@@ -2006,5 +2006,26 @@
    "wash"
   ],
   "cc": "US"
+ },
+ {
+  "name": "사이판가라판",
+  "lat": 15.209,
+  "lon": 145.72,
+  "radius": 5000,
+  "date": "2026-12-22",
+  "count": 135,
+  "cats": [
+   "parking",
+   "toilet",
+   "lodging",
+   "water",
+   "convenience",
+   "mart",
+   "food",
+   "cctv",
+   "spot",
+   "wash"
+  ],
+  "cc": "MP"
  }
 ]

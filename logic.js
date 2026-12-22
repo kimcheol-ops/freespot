@@ -101,35 +101,43 @@
     var day = date.getDay(), min = date.getHours() * 60 + date.getMinutes();
     var prevDay = (day + 6) % 7;
     var rules = h.split(';').map(function (x) { return x.trim(); }).filter(Boolean);
-    var matched = null, any = false;
+    // 뒤 규칙이 같은 날을 다시 적으면 뒤 규칙이 이김(「Mo-Su 09:00-22:00; Su 10:00-18:00」). 날이 똑같이 적혔으면 이어 적은 것으로 보고 합침
+    var today = null, tSpec = null, spill = null, sSpec = null, any = false, ask = false;
     for (var i = 0; i < rules.length; i++) {
       var r = rules[i];
       if (/^PH\b/.test(r)) continue; // 공휴일 규칙은 무시
       var m = r.match(/^((?:(?:Mo|Tu|We|Th|Fr|Sa|Su)(?:-(?:Mo|Tu|We|Th|Fr|Sa|Su))?,?)+)?\s*(.*)$/);
       if (!m) continue;
-      var daySpec = m[1] ? m[1].replace(/,$/, '') : 'Mo-Su';
+      var daySpec = m[1] ? m[1].replace(/,$/, '') : 'Mo-Su', onDay = dayInRange(daySpec, day), onPrev = dayInRange(daySpec, prevDay);
       var times = m[2].trim();
+      if (times === '확인 필요') { if (onDay) ask = true; continue; }
       if (times === 'off' || times === 'closed') {
-        if (dayInRange(daySpec, day)) { matched = false; any = true; }
+        if (onPrev) { spill = false; sSpec = null; }
+        if (onDay) { today = false; tSpec = null; any = true; }
         continue;
       }
       var ranges = times.split(',');
       var okRange = ranges.every(function (t) { return /^\d{1,2}:\d{2}-\d{1,2}:\d{2}\+?$/.test(t.trim()); });
       if (!okRange) continue;
       any = true;
+      var tHit = false, sHit = false;
       ranges.forEach(function (t) {
         var p = t.trim().replace('+', '').split('-');
         var s = hm(p[0]), e = hm(p[1]);
-        if (e <= s) { // 자정 넘김(예: 22:00-06:00, 00:00-24:00 포함)
-          if (e === s || (s === 0 && e === 0)) { if (dayInRange(daySpec, day)) matched = true; return; }
-          if (dayInRange(daySpec, day) && min >= s) matched = true;
-          if (dayInRange(daySpec, prevDay) && min < e) matched = true;
-        } else if (dayInRange(daySpec, day) && min >= s && min < e) matched = true;
+        if (e === s) tHit = true;
+        else if (e < s) { if (min >= s) tHit = true; if (min < e) sHit = true; } // 자정 넘김(예: 22:00-06:00)
+        else if (min >= s && min < e) tHit = true;
       });
-      if (matched === null && any) matched = matched || false;
+      if (onDay) { today = tSpec === daySpec ? today || tHit : tHit; tSpec = daySpec; }
+      if (onPrev) { spill = sSpec === daySpec ? spill || sHit : sHit; sSpec = daySpec; }
     }
-    if (!any) return null;
-    return !!matched;
+    if (today || spill) return true;
+    return !any || (ask && today === null) ? null : false;
+  }
+  /** 화면에 보여 줄 영업시간: 요일을 한글로 */
+  function hoursKo(h) {
+    var K = { Mo: '월', Tu: '화', We: '수', Th: '목', Fr: '금', Sa: '토', Su: '일', PH: '공휴일' };
+    return String(h || '').replace(/24\/7/g, '24시간').replace(/\b(Mo|Tu|We|Th|Fr|Sa|Su|PH)\b/g, function (x) { return K[x]; }).replace(/\b(off|closed)\b/g, '쉼').replace(/;\s*/g, ' · ');
   }
   function is24h(hours) {
     return !!hours && /^(24\/7|24시간|상시|Mo-Su 00:00-24:00|00:00-24:00)$/.test(String(hours).trim());
@@ -317,6 +325,12 @@
       var wd = krHours(pick(row, ['평일운영시작시각']), pick(row, ['평일운영종료시각']), 'Mo-Fr');
       var sa = krHours(pick(row, ['토요일운영시작시각']), pick(row, ['토요일운영종료시각']), 'Sa');
       var su = krHours(pick(row, ['공휴일운영시작시각']), pick(row, ['공휴일운영종료시각']), 'Su');
+      // 평일은 시간이 있는데 토·휴일만 00:00-00:00 이면 24시간이 아니라 「운영 안 함」이거나 안 적은 것(전국 자료 약 2천 칸). 열림으로 보여 주지 않음
+      var zero = function (a, b) { return timeHHMM(pick(row, [a])) === '00:00' && timeHHMM(pick(row, [b])) === '00:00'; };
+      if (wd && !/00:00-24:00/.test(wd)) {
+        if (sa && zero('토요일운영시작시각', '토요일운영종료시각')) sa = 'Sa 확인 필요';
+        if (su && zero('공휴일운영시작시각', '공휴일운영종료시각')) su = 'Su 확인 필요';
+      }
       var hours = [wd, sa, su].filter(Boolean).join('; ');
       if (wd && sa && su && /00:00-24:00/.test(wd + sa + su) && (wd + sa + su).match(/00:00-24:00/g).length === 3) hours = '24/7';
       return makeItem({ id: 'kr:parking/' + idx + ':' + lat.toFixed(5) + lon.toFixed(5), src: 'kr_public', cat: 'parking', sub: ty, name: nm,
@@ -439,8 +453,8 @@
   }
   function nearby(index, p, R) {
     var out = [], c = index.cell, gx = Math.floor(p.lat / c), gy = Math.floor(p.lon / c);
-    var span = Math.ceil(R / 200) + 1;
-    for (var dx = -span; dx <= span; dx++) for (var dy = -span; dy <= span; dy++) {
+    var span = Math.ceil(R / 200) + 1, wide = Math.ceil(R / (222 * Math.max(0.1, Math.cos(toRad(p.lat))))) + 1; // 북쪽일수록 경도 한 칸이 좁음
+    for (var dx = -span; dx <= span; dx++) for (var dy = -wide; dy <= wide; dy++) {
       var a = index.g[(gx + dx) + ',' + (gy + dy)]; if (!a) continue;
       a.forEach(function (o) { var d = haversine(p, o); if (d <= R) out.push({ it: o, d: d }); });
     }
@@ -488,6 +502,8 @@
     if (sf.cams) { s += (W.safety + (mode.safetyBoost || 0)) * sf.score; why.push('CCTV ' + sf.cams + '대 근처'); }
     if (it.wheelchair === 'yes') why.push('휠체어 가능');
     if (it.conflict) why.push('정보 엇갈림');
+    var last = (it.reports || [])[(it.reports || []).length - 1];
+    if (last && last.type === 'gone') { s -= 1.5; why.push('없어졌다고 적은 곳'); }
     return { it: it, d: d, score: s, why: why, drop: drop, open: open, conf: conf, safety: sf };
   }
 
@@ -591,7 +607,7 @@
       parts.push(f + a + ';');
     }); });
     // 필드 테스트(2026-12-17): 서울 1.5km 전 분류 응답 41.5초 → 서버 시간 한도 40초
-    return '[out:json][timeout:40];(' + parts.join('') + ');out center tags 1500;';
+    return '[out:json][timeout:40];(' + parts.join('') + ');out center tags 4000;';
   }
 
   /** 여러 서버를 차례로 시도(시간 초과·429·5xx면 다음 서버). fetcher(url, body, timeoutMs) → Promise<{status, json}> */
@@ -709,13 +725,13 @@
     parseQuery: parseQuery, asksMyCar: asksMyCar, agoText: agoText, dirTo: dirTo, travelText: travelText, cacheFind: cacheFind,
     fetchHedged: fetchHedged,
     CATS: CATS, FEE_KO: FEE_KO, OWNER_KO: OWNER_KO, ACCESS_KO: ACCESS_KO, PARAMS: PARAMS, PARAMS_V01: PARAMS_V01, cloneParams: cloneParams, MODES: MODES,
-    haversine: haversine, fmtDist: fmtDist, inKorea: inKorea, isOpenAt: isOpenAt, is24h: is24h,
+    haversine: haversine, fmtDist: fmtDist, inKorea: inKorea, isOpenAt: isOpenAt, hoursKo: hoursKo, is24h: is24h,
     nameSim: nameSim, normName: normName, makeItem: makeItem, classifyOsm: classifyOsm,
     parseCsv: parseCsv, detectKrKind: detectKrKind, fromKrRow: fromKrRow, importKrCsv: importKrCsv,
     dedupe: dedupe, confidence: confidence, buildIndex: buildIndex, nearby: nearby, safety: safety,
     evaluate: evaluate, rank: rank, restCombos: restCombos, shouldRequery: shouldRequery, nextRadius: nextRadius, radiusForSpeed: radiusForSpeed, markFeeDoubt: markFeeDoubt,
     OVERPASS_ENDPOINTS: OVERPASS_ENDPOINTS, buildOverpassQuery: buildOverpassQuery, fetchWithFallback: fetchWithFallback,
-    version: '0.6.7', cityOf: cityOf, isNight: isNight
+    version: '0.6.8', cityOf: cityOf, isNight: isNight
   };
   root.FS = api;
   if (typeof module !== 'undefined') module.exports = api;

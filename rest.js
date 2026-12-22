@@ -102,12 +102,13 @@
   }
 
   function courseWarns(stops, sunset) {
-    var warns = [];
+    var warns = [], dark = function (x) { var h = x.at.getHours(); return x.kind === 'spot' && !INDOOR[x.it.sub] && (h < 6 || h >= 22); };
+    if (stops.some(dark)) warns.push('지금은 깊은 밤이나 새벽입니다. 혼자라면 밝아진 뒤에 가고, 지금은 밝고 사람 있는 곳에서 쉬세요.');
     stops.forEach(function (x) {
       var n = x.it.name || '이곳';
       if (FS.isOpenAt(x.it.hours, x.at) === false) warns.push(n + '은(는) 도착할 때 닫혀 있을 수 있습니다.');
       if (x.kind !== 'spot') return;
-      if (sunset && !INDOOR[x.it.sub] && addMin(x.at, STAY.spot) > sunset) warns.push(n + '에 있는 동안 해가 집니다. 밝을 때 나오세요.');
+      if (sunset && !dark(x) && !INDOOR[x.it.sub] && addMin(x.at, STAY.spot) > sunset) warns.push(n + '에 있는 동안 해가 집니다. 밝을 때 나오세요.');
       if (!x.toilet) warns.push(n + ' 가까이 공중화장실 정보가 없습니다. ' + (x.backup ? backupText(x) : '미리 들르세요.'));
     });
     return warns;

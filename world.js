@@ -92,6 +92,30 @@
     return bd < 500000 ? best : null;
   }
 
+  // ───────────────────────── 그곳의 시각(v0.6.8) ─────────────────────────
+  // 한국에서 파리를 볼 때 「지금 열림」을 한국 시각으로 따지지 않게 함
+  var TZ = { KR: 'Asia/Seoul', JP: 'Asia/Tokyo', TW: 'Asia/Taipei', CN: 'Asia/Shanghai', HK: 'Asia/Hong_Kong', MO: 'Asia/Macau', VN: 'Asia/Ho_Chi_Minh', TH: 'Asia/Bangkok', PH: 'Asia/Manila', SG: 'Asia/Singapore', MY: 'Asia/Kuala_Lumpur', KH: 'Asia/Phnom_Penh', LA: 'Asia/Vientiane',
+    MN: 'Asia/Ulaanbaatar', KZ: 'Asia/Almaty', UZ: 'Asia/Tashkent', NP: 'Asia/Kathmandu', LK: 'Asia/Colombo', GU: 'Pacific/Guam', MP: 'Pacific/Saipan', NZ: 'Pacific/Auckland', GB: 'Europe/London', FR: 'Europe/Paris', IT: 'Europe/Rome', ES: 'Europe/Madrid', PT: 'Europe/Lisbon',
+    DE: 'Europe/Berlin', AT: 'Europe/Vienna', CH: 'Europe/Zurich', CZ: 'Europe/Prague', HU: 'Europe/Budapest', HR: 'Europe/Zagreb', NL: 'Europe/Amsterdam', BE: 'Europe/Brussels', GR: 'Europe/Athens', TR: 'Europe/Istanbul', DK: 'Europe/Copenhagen', SE: 'Europe/Stockholm',
+    NO: 'Europe/Oslo', FI: 'Europe/Helsinki', IS: 'Atlantic/Reykjavik', GE: 'Asia/Tbilisi', AE: 'Asia/Dubai' };
+  function tzAt(p, airports) {
+    var c = countryAt(p, airports), x = p.lon;
+    if (c === 'ID') return x < 114.3 ? 'Asia/Jakarta' : x < 125 ? 'Asia/Makassar' : 'Asia/Jayapura';
+    if (c === 'US') return x < -150 ? (p.lat < 30 ? 'Pacific/Honolulu' : 'America/Anchorage') : x < -114.5 ? 'America/Los_Angeles' : x < -102 ? 'America/Denver' : x < -87 ? 'America/Chicago' : 'America/New_York';
+    if (c === 'CA') return x < -118 ? 'America/Vancouver' : x < -110 ? 'America/Edmonton' : x < -90 ? 'America/Winnipeg' : x < -68 ? 'America/Toronto' : 'America/Halifax';
+    if (c === 'AU') return x < 129 ? 'Australia/Perth' : x < 141 ? 'Australia/Adelaide' : p.lat > -28.6 ? 'Australia/Brisbane' : 'Australia/Sydney';
+    return TZ[c] || null;
+  }
+  /** 그곳의 벽시계 시각을 담은 Date(getHours 등이 현지 시각). 나라를 모르면 경도로 어림 */
+  function localNow(p, airports, when) {
+    var d = when || new Date(), kr = FS.inKorea(p), z = kr ? TZ.KR : airports ? tzAt(p, airports) : null; // 한국은 공항 목록이 없어도 앎
+    if (!z) return !airports ? d : new Date(d.getTime() + (Math.round(p.lon / 15) * 60 + d.getTimezoneOffset()) * 60000);
+    try {
+      var o = {}; new Intl.DateTimeFormat('en-US', { timeZone: z, hourCycle: 'h23', year: 'numeric', month: 'numeric', day: 'numeric', hour: 'numeric', minute: 'numeric', second: 'numeric' }).formatToParts(d).forEach(function (q) { o[q.type] = +q.value; });
+      return new Date(o.year, o.month - 1, o.day, o.hour % 24, o.minute, o.second);
+    } catch (e) { return d; }
+  }
+
   // ───────────────────────── 뱃길 ─────────────────────────
   // 항로·걸리는 시간·차량 표시는 OpenStreetMap, 운항 확인은 ok/stop 에 적은 자료만. 나머지는 「확인 필요」
   var PORT = {
@@ -172,5 +196,5 @@
     return true;
   }
 
-  root.FSWorld = { COUNTRIES: COUNTRIES, PHRASES: PHRASES, PHRASE_KO: PHRASE_KO, FERRIES: FERRIES, PORT: PORT, countryAt: countryAt, airportsNear: airportsNear, landLinked: landLinked, planTrip: planTrip, hm: hm, applyLegs: applyLegs };
+  root.FSWorld = { COUNTRIES: COUNTRIES, PHRASES: PHRASES, PHRASE_KO: PHRASE_KO, FERRIES: FERRIES, PORT: PORT, countryAt: countryAt, localNow: localNow, airportsNear: airportsNear, landLinked: landLinked, planTrip: planTrip, hm: hm, applyLegs: applyLegs };
 })(typeof window !== 'undefined' ? window : this);
