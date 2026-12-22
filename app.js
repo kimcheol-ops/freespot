@@ -13,6 +13,8 @@
   };
   function nowAt(p) { return p ? W5.localNow(p, airports) : new Date(); } // 보고 있는 곳의 현지 시각
   function modeKo(m) { return m === 'cctv' ? 'CCTV' : FS.MODES[m].ko; }
+  var T6 = window.FSTrend, set = { cc: '', city: '', start: false, age: 'all' }; // v0.6.9 정한 나라·도시·나이대(이 휴대폰에만 저장)
+  try { var s0 = JSON.parse(localStorage.getItem('fs_set') || '{}'); if (typeof s0.cc === 'string' && Object.keys(window.FSWorld.COUNTRIES).indexOf(s0.cc) >= 0) set.cc = s0.cc; if (typeof s0.city === 'string') set.city = s0.city.slice(0, 40); set.start = !!s0.start; if (Object.keys(T6.AGES).indexOf(s0.age) >= 0) set.age = s0.age; } catch (e) { }
   var W5 = window.FSWorld, airports = null, apJob = null;
   function getAirports() { return apJob = apJob || fetch('data/airports.json').then(function (r) { if (!r.ok) throw 0; return r.json(); }).then(function (a) { return airports = a; }).catch(function () { apJob = null; return null; }); }
   var cfgJob = fetch('config.json', { cache: 'no-cache' }).then(function (r) { return r.ok ? r.json() : {}; }).catch(function () { return {}; });
@@ -603,19 +605,24 @@
     st.cats = q.cats.length ? (st.mode === 'rest' ? MODE_CATS.rest.slice() : q.cats.slice()) : MODE_CATS[st.mode].slice();
     st.flags = { openNow: !!q.flags.openNow, open24: !!q.flags.open24, wheelchair: !!q.flags.wheelchair };
     renderChips();
-    var what = [modeKo(st.mode)].concat(q.cats.map(function (c) { return FS.CATS[c].ko; })).join(' · ');
-    if (q.here || !q.place) {
+    goFind(q.here ? '' : q.place, q.cats, at);
+  }
+  /** 고른 조건으로 그곳에 가서 찾음. place 가 비면 at('me' 내 주변 · 'map' 지도 가운데 · 'set' 정한 곳) */
+  function goFind(place, cats, at) {
+    var what = [modeKo(st.mode)].concat(cats.map(function (c) { return FS.CATS[c].ko; })).join(' · ');
+    if (!place && at === 'set' && set.city) place = set.city;
+    if (!place) {
       $('#sheet').classList.remove('low');
       if (at === 'map') { st.follow = track = false; updateMe(); }
       if (at === 'me') { if (!me) return locate(); st.follow = track = true; updateMe(); }
       var p = st.follow ? me || st.pos || centerPos() : centerPos(); toast((st.follow ? '내 위치' : '지도 가운데') + ' 주변 ' + what); return search(p);
     }
-    $('#summary').textContent = '“' + q.place + '” 위치를 찾는 중…'; $('#sheet').classList.add('loading');
+    $('#summary').textContent = '“' + place + '” 위치를 찾는 중…'; $('#sheet').classList.add('loading');
     var my = ++st.seq; // 앞서 하던 검색은 멈춤
-    geocode(q.place).then(function (p) {
+    geocode(place).then(function (p) {
       if (my !== st.seq) return;
-      if (!p) { $('#sheet').classList.remove('loading'); render(); return toast('“' + q.place + '”을(를) 못 찾았어요. 지명을 바꿔 보세요'); }
-      st.follow = false; track = false; goTo(p, 15); toast(q.place + ' · ' + what); search(p);
+      if (!p) { $('#sheet').classList.remove('loading'); render(); return toast('“' + place + '”을(를) 못 찾았어요. 지명을 바꿔 보세요'); }
+      st.follow = false; track = false; goTo(p, 15); toast(place + ' · ' + what); search(p);
     }).catch(function () { if (my !== st.seq) return; $('#sheet').classList.remove('loading'); render(); toast('지명 검색 서버가 응답하지 않습니다'); });
   }
   $('#searchForm').onsubmit = function (ev) { ev.preventDefault(); var t = $('#q').value.trim(); if (t) runQuery(t); };
@@ -647,8 +654,9 @@
   var TPL = [['🚨', '급한 화장실', '근처 급해요 화장실'], ['🅿️', '무료 주차', '근처 무료 주차장'], ['🚻', '열린 화장실', '근처 지금 열린 화장실'], ['📷', 'CCTV', '근처 CCTV'], ['🌙', '밤길 안심', '밤길 안심 화장실 주차장'], ['🚐', '차박·쉼', '근처 차박'],
     ['🏪', '24시간 편의점', '근처 24시간 편의점'], ['🍚', '밥·카페', '근처 음식'], ['🛒', '대형마트', '근처 대형마트'], ['💧', '식수', '근처 식수'], ['🚿', '씻을 곳', '근처 샤워장'], ['⛺', '캠핑장·숙소', '근처 캠핑장'],
     ['🌄', '풍경·쉴 곳', '근처 풍경'], ['♿', '휠체어 화장실', '근처 휠체어 화장실'], ['🚗', '내 차', '내 차']];
-  var tpl = { n: {}, mine: [] }, quickAt = 'me';
-  try { var tp = JSON.parse(localStorage.getItem('fs_tpl') || '{}'); if (tp.n && typeof tp.n === 'object') tpl.n = tp.n; if (Array.isArray(tp.mine)) tpl.mine = tp.mine.filter(function (x) { return typeof x === 'string'; }).slice(0, 12); } catch (e) { }
+  var tpl = { n: {}, mine: [], sets: [] }, quickAt = 'me', draft = null;
+  var SET_MODES = Object.keys(MODE_CATS);
+  try { var tp = JSON.parse(localStorage.getItem('fs_tpl') || '{}'); if (tp.n && typeof tp.n === 'object') tpl.n = tp.n; if (Array.isArray(tp.mine)) tpl.mine = tp.mine.filter(function (x) { return typeof x === 'string'; }).slice(0, 12); if (Array.isArray(tp.sets)) tpl.sets = tp.sets.map(function (x) { return T6.cleanSet(x, SET_MODES); }).filter(Boolean).slice(0, 20); } catch (e) { }
   function saveTpl() { keep('fs_tpl', JSON.stringify(tpl)); }
   function countUse(q) {
     tpl.n[q] = (tpl.n[q] || 0) + 1; var ks = Object.keys(tpl.n);
@@ -661,23 +669,86 @@
   }
   function openQuick() {
     var often = Object.keys(tpl.n).filter(function (q) { return tpl.n[q] >= 2 && tpl.mine.indexOf(q) < 0; }).sort(function (a, b) { return tpl.n[b] - tpl.n[a]; }).slice(0, 3);
-    $('#quickBody').innerHTML = '<div class="seg"><button type="button" data-at="me" aria-pressed="' + (quickAt === 'me') + '">📍 내 주변</button><button type="button" data-at="map" aria-pressed="' + (quickAt === 'map') + '">🗺️ 지도 보는 곳</button></div>' +
+    $('#quickBody').innerHTML = '<div class="seg"><button type="button" data-at="me" aria-pressed="' + (quickAt === 'me') + '">📍 내 주변</button><button type="button" data-at="map" aria-pressed="' + (quickAt === 'map') + '">🗺️ 지도 보는 곳</button><button type="button" data-at="set" aria-pressed="' + (quickAt === 'set') + '">🌏 ' + esc(set.city || '나라 고르기') + '</button></div>' +
+      '<h4>나만의 템플릿</h4>' + (tpl.sets.length ? '<div class="tiles">' + tpl.sets.map(function (x, i) { return '<div class="tile"><button type="button" data-set="' + i + '"><i>' + setIcon(x) + '</i>' + esc(x.n) + '<small>' + esc(setText(x)) + '</small></button><button type="button" class="tdel" data-dset="' + i + '" aria-label="' + esc(x.n) + ' 지우기">✕</button></div>'; }).join('') + '</div>' : '<p class="small">곳·찾을 것·조건을 한 번에 저장해 두면 다음부터는 한 번만 누르면 됩니다.</p>') +
+      (draft ? setForm() : '<button type="button" class="wide" data-new="1">＋ 새 템플릿 만들기</button>') +
       (often.length ? '<h4>자주 찾은 것</h4><div class="tiles">' + often.map(function (q) { return tile(q); }).join('') + '</div>' : '') +
       (tpl.mine.length ? '<h4>내가 만든 것</h4><div class="tiles">' + tpl.mine.map(function (q) { return tile(q, true); }).join('') + '</div>' : '') +
-      '<h4>빠른 찾기</h4><div class="tiles">' + TPL.map(function (x) { return tile(x[2]); }).join('') + '</div>' +
-      '<h4>나만의 단추 만들기</h4><form id="tplForm" class="row"><input id="tplText" maxlength="30" aria-label="찾을 말" placeholder="예: 속초 무료 주차장"><button type="submit">추가</button></form>';
+      '<h4>빠른 찾기</h4><div class="tiles">' + TPL.map(function (x) { return tile(x[2]); }).join('') + '</div>';
+    if (draft) bundleIdx.then(function (list) { if ($('#cityList')) $('#cityList').innerHTML = list.map(function (b) { return '<option value="' + esc(b.name) + '">'; }).join(''); });
     if (!$('#quick').open) { $('#quick').showModal(); $('#quick').scrollTop = 0; }
   }
   $('#quickBody').addEventListener('click', function (ev) {
     var b = ev.target.closest('button'); if (!b) return; var d = b.dataset;
-    if (d.at) { quickAt = d.at; openQuick(); }
+    if (d.at === 'set' && (!set.city || quickAt === 'set')) { $('#quick').close(); openPlace(); }
+    else if (d.at) { readDraft(); quickAt = d.at; openQuick(); }
+    else if (d.new) { draft = { n: '', p: '', m: SET_MODES.indexOf(st.mode) >= 0 ? st.mode : 'basic', c: st.mode === 'basic' ? st.cats.slice() : [], f: Object.assign({}, st.flags) }; openQuick(); $('#setForm').scrollIntoView({ block: 'nearest' }); }
+    else if (d.tc) { b.setAttribute('aria-pressed', b.getAttribute('aria-pressed') !== 'true'); }
+    else if (d.cancel) { draft = null; openQuick(); }
+    else if (d.dset) { if (confirm('「' + tpl.sets[d.dset].n + '」 템플릿을 지울까요?')) { tpl.sets.splice(+d.dset, 1); saveTpl(); openQuick(); } }
+    else if (d.set) { $('#quick').close(); runSet(tpl.sets[d.set]); }
     else if (d.del) { tpl.mine = tpl.mine.filter(function (q) { return q !== d.del; }); saveTpl(); openQuick(); }
     else if (d.q) { $('#quick').close(); $('#q').value = d.q === '내 차' ? '' : d.q; runQuery(d.q, quickAt); }
   });
   $('#quickBody').addEventListener('submit', function (ev) {
-    ev.preventDefault(); var t = $('#tplText').value.trim(); if (!t) return;
-    if (tpl.mine.length >= 12) return toast('12개까지 만들 수 있어요. 안 쓰는 것을 지워 주세요');
-    if (tpl.mine.indexOf(t) < 0) tpl.mine.push(t); saveTpl(); openQuick();
+    ev.preventDefault(); readDraft(); var x = T6.cleanSet(draft, SET_MODES); if (!x) return toast('템플릿 이름을 적어 주세요');
+    if (x.m !== 'basic') x.c = [];
+    if (x.m === 'basic' && !x.c.length) return toast('찾을 것을 하나 이상 골라 주세요');
+    var next = T6.putSet(tpl.sets, x); if (!next) return toast('20개까지 만들 수 있어요. 안 쓰는 것을 지워 주세요');
+    var had = next.length === tpl.sets.length; tpl.sets = next; draft = null; saveTpl(); openQuick(); toast('「' + x.n + '」 ' + (had ? '템플릿을 고쳤어요' : '템플릿을 저장했어요'));
+  });
+  // ── v0.6.9 나만의 템플릿: 곳 + 찾을 것 + 조건을 이름 하나로 ──
+  function setIcon(x) { return { free: '🆓', urgent: '🚨', rest: '🚐', safe: '🌙', cctv: '📷' }[x.m] || { parking: '🅿️', toilet: '🚻', lodging: '⛺', water: '💧', convenience: '🏪', mart: '🛒', food: '🍚', spot: '🌄', wash: '🚿' }[x.c[0]] || '⭐'; }
+  function setText(x) { return [x.p || '고른 기준 주변'].concat(x.m === 'basic' ? x.c.map(function (c) { return FS.CATS[c].ko; }) : [modeKo(x.m)], FLAGS.filter(function (f) { return x.f[f[0]]; }).map(function (f) { return f[1]; })).join(' · '); }
+  function setForm() {
+    function chip(k, v, ko, on) { return '<button type="button" class="chip" data-tc="' + k + ':' + v + '" aria-pressed="' + !!on + '">' + ko + '</button>'; }
+    return '<form id="setForm" class="card"><label>이름<input id="sfName" maxlength="16" value="' + esc(draft.n) + '" placeholder="예: 주말 강릉 차박"></label>' +
+      '<label>어디서<input id="sfPlace" maxlength="40" list="cityList" value="' + esc(draft.p) + '" placeholder="비우면 위에서 고른 기준 (예: 오사카)"></label><datalist id="cityList"></datalist>' +
+      '<label>찾는 방식<select id="sfMode">' + SET_MODES.map(function (m) { return '<option value="' + m + '"' + (m === draft.m ? ' selected' : '') + '>' + (m === 'basic' ? '직접 고르기' : modeKo(m)) + '</option>'; }).join('') + '</select></label>' +
+      '<div id="sfCats"' + (draft.m === 'basic' ? '' : ' hidden') + '><span class="small">찾을 것</span><div class="pick">' + Object.keys(FS.CATS).filter(function (c) { return c !== 'cctv'; }).map(function (c) { return chip('c', c, FS.CATS[c].ko, draft.c.indexOf(c) >= 0); }).join('') + '</div></div>' +
+      '<span class="small">조건</span><div class="pick">' + FLAGS.map(function (f) { return chip('f', f[0], f[1], draft.f[f[0]]); }).join('') + '</div>' +
+      '<div class="row"><button type="submit">저장</button><button type="button" class="sub" data-cancel="1">그만두기</button></div><p class="small">같은 이름으로 저장하면 앞의 것을 바꿉니다.</p></form>';
+  }
+  function readDraft() { // 화면에 적던 것을 잃지 않게
+    if (!draft || !$('#setForm')) return; draft = { n: $('#sfName').value, p: $('#sfPlace').value, m: $('#sfMode').value, c: [], f: {} };
+    document.querySelectorAll('#setForm [data-tc][aria-pressed=true]').forEach(function (b) { var k = b.dataset.tc.split(':'); if (k[0] === 'c') draft.c.push(k[1]); else draft.f[k[1]] = true; });
+  }
+  $('#quickBody').addEventListener('change', function (ev) { if (ev.target.id === 'sfMode') $('#sfCats').hidden = ev.target.value !== 'basic'; });
+  function runSet(x) {
+    hideSuggest(); $('#q').value = ''; st.mode = x.m; st.cats = x.m === 'basic' ? x.c.slice() : MODE_CATS[x.m].slice(); st.flags = Object.assign({}, x.f); renderChips();
+    goFind(x.p, x.m === 'basic' ? x.c : [], quickAt);
+  }
+
+  // ── v0.6.9 나라·도시 고르기 ──
+  function saveSet() { keep('fs_set', JSON.stringify(set)); }
+  function openPlace(cc) {
+    cc = cc || set.cc || 'KR';
+    bundleIdx.then(function (list) {
+      var cities = list.filter(function (b) { return (b.cc || 'KR') === cc; }).map(function (b) { return b.name; }).sort(), own = set.city && set.cc === cc && cities.indexOf(set.city) < 0 ? set.city : '';
+      var names = Object.keys(W5.COUNTRIES).filter(function (k) { return k !== 'KR'; }).sort(function (a, b) { return W5.COUNTRIES[a].ko.localeCompare(W5.COUNTRIES[b].ko, 'ko'); });
+      $('#placeBody').innerHTML = '<p class="small">한 번 정해 두면 「자주 찾기」와 「요즘」에서 이 나라와 도시를 씁니다.</p><form id="placeForm" class="card"><label>나라<select id="plCc">' + ['KR'].concat(names).map(function (k) { return '<option value="' + k + '"' + (k === cc ? ' selected' : '') + '>' + W5.COUNTRIES[k].ko + '</option>'; }).join('') + '</select></label>' +
+        (cities.length ? '<span class="small">바로 열리는 도시</span><div class="pick">' + cities.map(function (n) { return '<button type="button" class="chip" data-city="' + esc(n) + '" aria-pressed="' + (set.cc === cc && set.city === n) + '">' + esc(n) + '</button>'; }).join('') + '</div>' : '<p class="small">이 나라는 미리 받아 둔 도시가 아직 없어요. 아래에 도시를 적으면 인터넷에서 찾습니다(첫 검색은 1분까지 걸릴 수 있어요).</p>') +
+        '<label>다른 도시 적기<input id="plCity" maxlength="40" value="' + esc(own) + '" placeholder="예: ' + (cc === 'KR' ? '정선' : '도시 이름') + '"></label>' +
+        '<label class="chk"><input type="checkbox" id="plStart"' + (set.start ? ' checked' : '') + '> 앱을 열 때 이곳부터 보기</label>' +
+        '<div class="row"><button type="submit">저장하고 보기</button>' + (set.city ? '<button type="button" class="sub" data-clear="1">정한 곳 지우기</button>' : '') + '</div></form>';
+      if (!$('#placeDlg').open) $('#placeDlg').showModal();
+    });
+  }
+  $('#btnPlace').onclick = function () { openPlace(); };
+  $('#btnPlace2').onclick = function () { $('#menu').close(); openPlace(); };
+  $('#placeBody').addEventListener('change', function (ev) { if (ev.target.id === 'plCc') openPlace(ev.target.value); });
+  function setPlace(city) {
+    set.cc = $('#plCc').value; set.city = city; set.start = $('#plStart').checked; saveSet(); quickAt = 'set'; $('#placeDlg').close();
+    goFind(city, st.mode === 'basic' ? st.cats : [], 'set');
+  }
+  $('#placeBody').addEventListener('click', function (ev) {
+    var b = ev.target.closest('button'); if (!b) return;
+    if (b.dataset.city) setPlace(b.dataset.city);
+    else if (b.dataset.clear) { set.city = ''; set.start = false; saveSet(); if (quickAt === 'set') quickAt = 'me'; $('#placeDlg').close(); toast('정한 곳을 지웠어요'); }
+  });
+  $('#placeBody').addEventListener('submit', function (ev) {
+    ev.preventDefault(); var t = $('#plCity').value.trim(), on = document.querySelector('#placeBody [data-city][aria-pressed=true]'); t = t || (on && on.dataset.city);
+    if (!t) return toast('도시를 고르거나 적어 주세요'); setPlace(t);
   });
 
   // ── 목록 시트 ──
@@ -723,13 +794,56 @@
     if (!$('#today').open) $('#today').showModal();
     drawToday();
   }
-  var TABS = [['course', '쉼 코스'], ['trip', '떠나기'], ['save', '아낀 돈'], ['diary', '한 줄 일기'], ['safe', '안심']];
+  var TABS = [['course', '쉼 코스'], ['trend', '요즘 유행'], ['trip', '떠나기'], ['save', '아낀 돈'], ['diary', '한 줄 일기'], ['safe', '안심']];
   function drawToday() {
     $('#todayTabs').innerHTML = TABS.map(function (t) { return '<button type="button" class="chip" data-tab="' + t[0] + '" aria-pressed="' + (td.tab === t[0]) + '">' + t[1] + '</button>'; }).join('');
-    ({ course: drawCourse, trip: drawTrip, save: drawSave, diary: drawDiary, safe: drawSafe })[td.tab]();
+    ({ course: drawCourse, trend: drawTrend, trip: drawTrip, save: drawSave, diary: drawDiary, safe: drawSafe })[td.tab]();
     $('#today').scrollTop = 0;
   }
   $('#todayTabs').onclick = function (ev) { var b = ev.target.closest('[data-tab]'); if (b) { td.tab = b.dataset.tab; drawToday(); } };
+
+  // ── v0.6.9 요즘: 노래·영상·행사·놀이 ── 순위 자료는 앱에 든 파일(받은 날짜를 보여 줌)
+  var trendJob = null, tv = { free: false, more: {} };
+  function getTrend() { return trendJob || (trendJob = fetch('data/trend.json', { cache: 'no-cache' }).then(function (r) { if (!r.ok) throw 0; return r.json(); }).catch(function (e) { trendJob = null; throw e; })); }
+  function out(url, label, cls) { return '<a target="_blank" rel="noopener"' + (cls ? ' class="' + cls + '"' : '') + ' href="' + esc(url) + '">' + label + '</a>'; }
+  function songRows(rows, key) {
+    var n = tv.more[key] ? 10 : 5;
+    return '<ol class="chart">' + rows.slice(0, n).map(function (r) {
+      return '<li><b>' + esc(r[0]) + '</b><span class="small">' + esc(r[1]) + (r[3] ? ' · ' + esc(r[3]) : '') + '</span><span class="src">' + (/^https:\/\/music\.apple\.com\//.test(r[2]) ? out(r[2], '출처 Apple Music') : '') + out('https://www.youtube.com/results?search_query=' + encodeURIComponent(r[1] + ' ' + r[0]), '▶ 유튜브에서 찾기') + '</span></li>'; }).join('') + '</ol>' +
+      (rows.length > n ? '<button type="button" class="wide" data-more="' + key + '">10위까지 보기</button>' : '');
+  }
+  function drawTrend() {
+    var age = T6.AGES[set.age] ? set.age : 'all', cc = W5.COUNTRIES[set.cc] ? set.cc : 'KR';
+    $('#todayBody').innerHTML = '<div class="pick">' + Object.keys(T6.AGES).map(function (k) { return '<button type="button" class="chip" data-age="' + k + '" aria-pressed="' + (k === age) + '">' + T6.AGES[k] + '</button>'; }).join('') + '</div><div id="trendBox"><p class="small">불러오는 중…</p></div>';
+    var play = '<h4>🎈 돈 안 드는 놀이</h4><p class="small">쉼표지도가 고른 추천이에요(유행 순위 아님). 누르면 갈 곳을 찾습니다.</p><div class="plays">' + T6.PLAY[age].map(function (x) { return '<button type="button" data-play="' + esc(x[3]) + '"><i>' + x[0] + '</i><span><b>' + esc(x[1]) + '</b><small>' + esc(x[2]) + '</small></span></button>'; }).join('') + '</div>' +
+      '<h4>🔗 더 보기</h4>' + T6.LINKS[age].map(function (x) { return out(x[2], '<span><b>' + esc(x[0]) + '</b><small>출처 ' + esc(x[1]) + '</small></span>', 'livelink'); }).join('');
+    getTrend().then(function (t) {
+      if (!$('#trendBox') || td.tab !== 'trend') return;
+      var p = st.pos || centerPos(), has = t.songs[cc] ? cc : 'KR', fe = T6.fillEvents(t.events, { age: age, p: p, now: new Date(), freeOnly: tv.free }), ev = fe.list, ne = tv.more.ev ? 30 : 5;
+      var songs = T6.songsFor(t.songs[has], age), vids = T6.songsFor((t.videos || {})[has], age);
+      $('#trendBox').innerHTML = '<p class="small">받은 날 ' + esc(t.date) + '</p>' +
+        '<h4>🎪 가 볼 만한 행사 <small>한국</small></h4><div class="pick"><button type="button" class="chip" data-free="1" aria-pressed="' + tv.free + '">무료만</button></div>' +
+        (ev.length > fe.own ? '<p class="small">이 나이대로 나온 행사가 ' + (fe.own ? fe.own + '건뿐이라' : '없어서') + ' 누구나 가는 행사를 함께 보여 드려요.</p>' : '') +
+        (ev.length ? '<ul class="evs">' + ev.slice(0, ne).map(function (x) { var e = x.e;
+          return '<li><b>' + esc(e.n) + '</b><span class="small">' + x.when + ' · ' + esc(e.s.slice(5).replace('-', '/')) + '~' + esc((e.e.slice(0, 4) !== e.s.slice(0, 4) ? e.e.slice(2) : e.e.slice(5)).replace(/-/g, '/')) + (x.d != null ? ' · ' + FS.fmtDist(x.d) : '') + '<br>' + esc(e.at) + '</span><span>' + (e.fee ? '<span class="tag ' + (e.fee === '무료' ? 'free' : 'paid') + '">' + e.fee + '</span>' : '<span class="tag">요금 모름</span>') + (e.lim ? '<span class="tag">' + esc(e.lim) + '</span>' : '') + '</span>' +
+            '<span class="src"><button type="button" data-ev="' + e.la + ',' + e.lo + '">주변 주차·화장실</button>' + (e.tel ? '<a href="tel:' + esc(e.tel.replace(/[^\d+-]/g, '')) + '">전화</a>' : '') + (/^https?:\/\//.test(e.web) ? out(e.web, '홈페이지') : '') + '</span></li>'; }).join('') + '</ul>' + (ev.length > ne ? '<button type="button" class="wide" data-more="ev">행사 더 보기 (' + ev.length + ')</button>' : '')
+          : '<p>조건에 맞는 행사가 없어요. 「모두」를 누르거나 아래 축제 달력을 보세요.</p>') +
+        '<p class="small">출처: 공공데이터포털 전국문화축제·전국공연행사 표준데이터. 기관이 올린 예정이라 바뀔 수 있으니 가기 전에 전화로 확인하세요. 나이대는 입장 연령과 행사 이름으로 나눈 어림입니다.</p>' +
+        '<h4>🎵 많이 듣는 노래 · ' + W5.COUNTRIES[has].ko + ' <button type="button" class="chip" data-country="1">나라 바꾸기</button></h4>' + (has !== cc ? '<p class="small">' + W5.COUNTRIES[cc].ko + ' 순위는 공개된 것이 없어 한국 순위를 보여 드려요.</p>' : '') + songRows(songs, 'song') +
+        (vids.length ? '<h4>🎬 많이 보는 뮤직비디오</h4>' + songRows(vids, 'vid') : '') +
+        '<p class="small">순위 출처: Apple Music 공개 인기 순위. 나이별 무료 공식 순위는 없어서 모든 나이를 합친 순위입니다.' + (age === 'kid' ? ' 자극적인 가사로 표시된 노래는 뺐지만, 아이에게 들려주기 전에 먼저 들어 보세요.' : '') + '</p>' +
+        (t.words && age !== 'kid' ? '<h4>🔥 많이 찾아본 말</h4><div class="pick">' + t.words.list.slice(0, 10).map(function (w) { return out('https://ko.wikipedia.org/wiki/' + encodeURIComponent(w[0].replace(/ /g, '_')), esc(w[0]), 'chip'); }).join('') + '</div><p class="small">출처: 한국어 위키백과 ' + esc(t.words.date) + ' 조회 순위</p>' : '') + play;
+    }).catch(function () { if ($('#trendBox')) $('#trendBox').innerHTML = '<p>순위와 행사 자료를 받지 못했어요. 인터넷을 확인해 주세요.</p>' + play; });
+  }
+  $('#todayBody').addEventListener('click', function (ev) {
+    var b = ev.target.closest('button'); if (!b || td.tab !== 'trend') return; var d = b.dataset, y = $('#today').scrollTop;
+    if (d.age) { set.age = d.age; tv.more = {}; saveSet(); drawTrend(); }
+    else if (d.free) { tv.free = !tv.free; drawTrend(); }
+    else if (d.more) { tv.more[d.more] = true; drawTrend(); setTimeout(function () { $('#today').scrollTop = y; }, 60); }
+    else if (d.country) { $('#today').close(); openPlace(); }
+    else if (d.play) { $('#today').close(); runQuery(d.play, 'map'); }
+    else if (d.ev) { var q = d.ev.split(','), p = { lat: +q[0], lon: +q[1] }; $('#today').close(); st.follow = track = false; st.mode = 'basic'; st.cats = ['parking', 'toilet']; st.flags = {}; renderChips(); goTo(p, 15); search(p); }
+  });
 
   // 날씨: 열쇠 없는 무료 Open-Meteo. 정확한 위치 대신 약 10km 단위로 뭉갠 좌표만 보냄
   function loadWeather(p) {
@@ -940,7 +1054,7 @@
   // 내 기록 백업: 휴대폰을 바꾸거나 브라우저 자료를 지워도 되돌릴 수 있게
   var MINE = ['fs_saved', 'fs_diary', 'fs_favs'];
   $('#btnBackup').onclick = function () {
-    var o = { app: 'freespot', v: 1 }; MINE.forEach(function (k) { o[k] = store(k); }); o.fs_tpl = tpl.mine; // 내가 만든 찾기 단추도
+    var o = { app: 'freespot', v: 1 }; MINE.forEach(function (k) { o[k] = store(k); }); o.fs_tpl = tpl.mine; o.fs_sets = tpl.sets; // 내가 만든 찾기 단추와 템플릿도
     if (window.FSApp) return window.FSApp.save('쉼표지도_내기록.json', JSON.stringify(o, null, 1));
     var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(o, null, 1)], { type: 'application/json' }));
     a.download = '쉼표지도_내기록.json'; a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); }, 5000);
@@ -957,6 +1071,7 @@
         store(k, all.sort(function (a, b) { return b.t - a.t; }));
       });
       if (Array.isArray(o.fs_tpl)) { o.fs_tpl.forEach(function (x) { if (typeof x === 'string' && x.length <= 60 && tpl.mine.indexOf(x) < 0 && tpl.mine.length < 12) tpl.mine.push(x); }); saveTpl(); }
+      if (Array.isArray(o.fs_sets)) { o.fs_sets.forEach(function (x) { x = T6.cleanSet(x, SET_MODES); if (x) tpl.sets = T6.putSet(tpl.sets, x) || tpl.sets; }); saveTpl(); }
       favs = store('fs_favs'); renderFavs(); toast('기록을 되돌렸어요');
     }).catch(function () { toast('쉼표지도 백업 파일이 아닙니다'); });
   };
@@ -974,6 +1089,7 @@
   var u = new URLSearchParams(location.search);
   var p0 = { lat: parseFloat(u.get('lat')), lon: parseFloat(u.get('lon')) };
   if (Math.abs(p0.lat) <= 85 && Math.abs(p0.lon) <= 180) { if (Object.keys(MODE_CATS).indexOf(u.get('mode')) >= 0) { st.mode = u.get('mode'); st.cats = MODE_CATS[st.mode].slice(); renderChips(); } goTo(p0, 15); search(p0); }
+  else if (set.start && set.city) { quickAt = 'set'; goFind(set.city, [], 'set'); }
   else locate();
   if (u.get('today') != null) openToday(u.get('today') || 'course');
   window.__fs = st; window.__td = td; // 시험용
