@@ -190,6 +190,7 @@
 
   // 지역 묶음(미리 받아 둔 자료): 공용 서버가 모두 멈춰도 동작(2026-12-17 실제로 3곳 동시 장애 확인)
   var bundleIdx = fetch('bundles/index.json', { cache: 'no-cache' }).then(function (r) { return r.ok ? r.json() : []; }).catch(function () { return []; });
+  bundleIdx.then(function (l) { W5.setCities(l); });
   var bundleCache = {};
   var OLD_BUNDLE_CATS = ['parking', 'toilet', 'lodging', 'water', 'convenience', 'mart', 'food', 'cctv'];
   // v0.4: 찾는 원을 다 못 덮어도 지금 위치가 묶음 안이면 먼저 보여 줌(partial) → 나머지는 뒤에서 받아 채움

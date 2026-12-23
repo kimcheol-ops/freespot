@@ -581,12 +581,8 @@
     return null;
   }
 
-  var OVERPASS_ENDPOINTS = [
-    'https://overpass-api.de/api/interpreter',
-    'https://overpass.kumi.systems/api/interpreter',
-    'https://overpass.private.coffee/api/interpreter',
-    'https://maps.mail.ru/osm/tools/overpass/api/interpreter'
-  ];
+  // 어떤 프로젝트든 써도 된다고 밝힌 곳만(OSM 위키 2026-12-23). overpass-api.de 는 자료를 쓰기만 하는 앱은 쓰지 말아 달라고 해서 뺌
+  var OVERPASS_ENDPOINTS = ['https://overpass.private.coffee/api/interpreter', 'https://maps.vk.com/osm/tools/overpass/api/interpreter'];
   var OSM_FILTERS = {
     parking: ['nwr["amenity"="parking"]'],
     toilet: ['nwr["amenity"="toilets"]'],
@@ -732,7 +728,7 @@
     dedupe: dedupe, confidence: confidence, buildIndex: buildIndex, nearby: nearby, safety: safety,
     evaluate: evaluate, rank: rank, restCombos: restCombos, shouldRequery: shouldRequery, nextRadius: nextRadius, radiusForSpeed: radiusForSpeed, markFeeDoubt: markFeeDoubt,
     OVERPASS_ENDPOINTS: OVERPASS_ENDPOINTS, buildOverpassQuery: buildOverpassQuery, fetchWithFallback: fetchWithFallback,
-    version: '0.7.2', cityOf: cityOf, isNight: isNight
+    version: '0.7.3', cityOf: cityOf, isNight: isNight
   };
   root.FS = api;
   if (typeof module !== 'undefined') module.exports = api;

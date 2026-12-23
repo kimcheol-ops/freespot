@@ -58,7 +58,29 @@
     FI: { ko: '핀란드', cur: 'EUR', side: '오른쪽', lang: 'en', tel: [['경찰·구급·소방', '112']], lic: GENEVA },
     IS: { ko: '아이슬란드', cur: 'ISK', side: '오른쪽', lang: 'en', tel: [['경찰·구급·소방', '112']], lic: GENEVA },
     GE: { ko: '조지아', cur: 'GEL', side: '오른쪽', lang: 'en', tel: [['경찰·구급·소방', '112']], lic: GENEVA },
-    AE: { ko: '아랍에미리트', cur: 'AED', side: '오른쪽', lang: 'en', tel: [['경찰', '999'], ['구급', '998'], ['소방', '997']], lic: GENEVA }
+    AE: { ko: '아랍에미리트', cur: 'AED', side: '오른쪽', lang: 'en', tel: [['경찰', '999'], ['구급', '998'], ['소방', '997']], lic: GENEVA },
+    // v0.8 (면허 외교부 목록 2026-08, 긴급전화 위키백과 2026-12-23)
+    IE: { ko: '아일랜드', cur: 'EUR', side: '왼쪽', lang: 'en', tel: [['경찰·구급·소방', '112']], lic: GENEVA },
+    PL: { ko: '폴란드', cur: 'PLN', side: '오른쪽', lang: 'en', tel: [['경찰·구급·소방', '112']], lic: GENEVA },
+    SK: { ko: '슬로바키아', cur: 'EUR', side: '오른쪽', lang: 'en', tel: [['경찰·구급·소방', '112']], lic: GENEVA },
+    SI: { ko: '슬로베니아', cur: 'EUR', side: '오른쪽', lang: 'en', tel: [['경찰', '113'], ['구급·소방', '112']], lic: GENEVA },
+    EE: { ko: '에스토니아', cur: 'EUR', side: '오른쪽', lang: 'en', tel: [['경찰·구급·소방', '112']], lic: GENEVA },
+    LV: { ko: '라트비아', cur: 'EUR', side: '오른쪽', lang: 'en', tel: [['경찰·구급·소방', '112']], lic: '영문운전면허증 인정(외교부 목록)', licNote: '빌리는 곳에 먼저 확인하세요.' },
+    LT: { ko: '리투아니아', cur: 'EUR', side: '오른쪽', lang: 'en', tel: [['경찰·구급·소방', '112']], lic: GENEVA },
+    MT: { ko: '몰타', cur: 'EUR', side: '왼쪽', lang: 'en', tel: [['경찰·구급·소방', '112']], lic: GENEVA },
+    LU: { ko: '룩셈부르크', cur: 'EUR', side: '오른쪽', lang: 'fr', tel: [['경찰·구급·소방', '112']], lic: GENEVA },
+    RO: { ko: '루마니아', cur: 'RON', side: '오른쪽', lang: 'en', tel: [['경찰·구급·소방', '112']], lic: GENEVA },
+    BG: { ko: '불가리아', cur: 'EUR', side: '오른쪽', lang: 'en', tel: [['경찰·구급·소방', '112']], lic: GENEVA },
+    ME: { ko: '몬테네그로', cur: 'EUR', side: '오른쪽', lang: 'en', tel: [['경찰', '122'], ['구급', '124'], ['소방', '123']], lic: GENEVA },
+    EG: { ko: '이집트', cur: 'EGP', side: '오른쪽', lang: 'en', tel: [['경찰', '122'], ['구급', '123'], ['소방', '180']], lic: GENEVA, note: '떠나기 전 외교부 해외안전여행(0404.go.kr)에서 여행경보를 꼭 확인하세요.' },
+    MA: { ko: '모로코', cur: 'MAD', side: '오른쪽', lang: 'fr', tel: [['경찰', '19'], ['구급·소방', '15']], lic: GENEVA, note: '떠나기 전 외교부 해외안전여행(0404.go.kr)에서 여행경보를 꼭 확인하세요.' },
+    QA: { ko: '카타르', cur: 'QAR', side: '오른쪽', lang: 'en', tel: [['경찰·구급·소방', '999']], lic: NOT_LISTED, note: '떠나기 전 외교부 해외안전여행(0404.go.kr)에서 여행경보를 꼭 확인하세요.' },
+    MX: { ko: '멕시코', cur: 'MXN', side: '오른쪽', lang: 'es', tel: [['경찰·구급·소방', '911']], lic: '영문운전면허증을 일부 주에서만 인정(외교부 목록: 멕시코시티·칸쿤이 있는 킨타나로주 등)', licNote: '빌리는 곳에 먼저 확인하세요.', note: '떠나기 전 외교부 해외안전여행(0404.go.kr)에서 여행경보를 꼭 확인하세요.' },
+    PE: { ko: '페루', cur: 'PEN', side: '오른쪽', lang: 'es', tel: [['경찰', '105'], ['구급', '106'], ['소방', '116']], lic: GENEVA, note: '떠나기 전 외교부 해외안전여행(0404.go.kr)에서 여행경보를 꼭 확인하세요.' },
+    IN: { ko: '인도', cur: 'INR', side: '왼쪽', lang: 'en', tel: [['경찰·구급·소방', '112']], lic: GENEVA, note: '떠나기 전 외교부 해외안전여행(0404.go.kr)에서 여행경보를 꼭 확인하세요.' },
+    BN: { ko: '브루나이', cur: 'BND', side: '왼쪽', lang: 'ms', tel: [['경찰', '993'], ['구급', '991'], ['소방', '995']], lic: GENEVA, note: '떠나기 전 외교부 해외안전여행(0404.go.kr)에서 여행경보를 꼭 확인하세요.' },
+    KG: { ko: '키르기스스탄', cur: 'KGS', side: '오른쪽', lang: 'ru', tel: [['경찰·구급·소방', '112']], lic: GENEVA, note: '떠나기 전 외교부 해외안전여행(0404.go.kr)에서 여행경보를 꼭 확인하세요.' },
+    MV: { ko: '몰디브', cur: 'MVR', side: '왼쪽', lang: 'en', tel: [['경찰', '119']], lic: '영문운전면허증 인정(외교부 목록)', licNote: '빌리는 곳에 먼저 확인하세요.', note: '떠나기 전 외교부 해외안전여행(0404.go.kr)에서 여행경보를 꼭 확인하세요.' }
   };
   var PHRASE_KO = ['화장실이 어디예요?', '여기에 주차해도 되나요?', '무료인가요?', '도와주세요!', '고맙습니다'];
   var PHRASES = {
@@ -85,8 +107,16 @@
   };
 
   /** 좌표 → 나라(추정). 한국 밖이면 가장 가까운 공항의 나라로 봄 */
+  var CITIES = []; // 받아 둔 해외 도시(나라를 확실히 앎) — v0.8. 국경 도시는 가까운 공항이 옆 나라일 수 있음
+  function setCities(list) { CITIES = (list || []).filter(function (b) { return b.cc && b.cc !== 'KR'; }); }
+  function cityCc(p) {
+    var cc = null, bd = 1e9;
+    CITIES.forEach(function (b) { if (Math.abs(b.lat - p.lat) > 0.2) return; var d = FS.haversine(p, b); if (d < bd && d <= (b.radius || 0) + 2000) { bd = d; cc = b.cc; } });
+    return cc;
+  }
   function countryAt(p, airports) {
     if (FS.inKorea(p)) return 'KR';
+    var own = cityCc(p); if (own) return own;
     var best = null, bd = 1e9;
     (airports || []).forEach(function (a) { if (Math.abs(a[2] - p.lat) > 6) return; var d = FS.haversine(p, { lat: a[2], lon: a[3] }); if (d < bd) { bd = d; best = a[4]; } });
     return bd < 500000 ? best : null;
@@ -97,13 +127,15 @@
   var TZ = { KR: 'Asia/Seoul', JP: 'Asia/Tokyo', TW: 'Asia/Taipei', CN: 'Asia/Shanghai', HK: 'Asia/Hong_Kong', MO: 'Asia/Macau', VN: 'Asia/Ho_Chi_Minh', TH: 'Asia/Bangkok', PH: 'Asia/Manila', SG: 'Asia/Singapore', MY: 'Asia/Kuala_Lumpur', KH: 'Asia/Phnom_Penh', LA: 'Asia/Vientiane',
     MN: 'Asia/Ulaanbaatar', KZ: 'Asia/Almaty', UZ: 'Asia/Tashkent', NP: 'Asia/Kathmandu', LK: 'Asia/Colombo', GU: 'Pacific/Guam', MP: 'Pacific/Saipan', NZ: 'Pacific/Auckland', GB: 'Europe/London', FR: 'Europe/Paris', IT: 'Europe/Rome', ES: 'Europe/Madrid', PT: 'Europe/Lisbon',
     DE: 'Europe/Berlin', AT: 'Europe/Vienna', CH: 'Europe/Zurich', CZ: 'Europe/Prague', HU: 'Europe/Budapest', HR: 'Europe/Zagreb', NL: 'Europe/Amsterdam', BE: 'Europe/Brussels', GR: 'Europe/Athens', TR: 'Europe/Istanbul', DK: 'Europe/Copenhagen', SE: 'Europe/Stockholm',
-    NO: 'Europe/Oslo', FI: 'Europe/Helsinki', IS: 'Atlantic/Reykjavik', GE: 'Asia/Tbilisi', AE: 'Asia/Dubai' };
+    NO: 'Europe/Oslo', FI: 'Europe/Helsinki', IS: 'Atlantic/Reykjavik', GE: 'Asia/Tbilisi', AE: 'Asia/Dubai',
+    IE: 'Europe/Dublin', PL: 'Europe/Warsaw', SK: 'Europe/Bratislava', SI: 'Europe/Ljubljana', EE: 'Europe/Tallinn', LV: 'Europe/Riga', LT: 'Europe/Vilnius', MT: 'Europe/Malta', LU: 'Europe/Luxembourg', RO: 'Europe/Bucharest', BG: 'Europe/Sofia', ME: 'Europe/Podgorica', EG: 'Africa/Cairo', MA: 'Africa/Casablanca', QA: 'Asia/Qatar', PE: 'America/Lima', IN: 'Asia/Kolkata', BN: 'Asia/Brunei', KG: 'Asia/Bishkek', MV: 'Indian/Maldives' };
   function tzAt(p, airports) {
     var c = countryAt(p, airports), x = p.lon;
     if (c === 'ID') return x < 114.3 ? 'Asia/Jakarta' : x < 125 ? 'Asia/Makassar' : 'Asia/Jayapura';
     if (c === 'US') return x < -150 ? (p.lat < 30 ? 'Pacific/Honolulu' : 'America/Anchorage') : x < -114.5 ? 'America/Los_Angeles' : x < -102 ? 'America/Denver' : x < -87 ? 'America/Chicago' : 'America/New_York';
     if (c === 'CA') return x < -118 ? 'America/Vancouver' : x < -110 ? 'America/Edmonton' : x < -90 ? 'America/Winnipeg' : x < -68 ? 'America/Toronto' : 'America/Halifax';
     if (c === 'AU') return x < 129 ? 'Australia/Perth' : x < 141 ? 'Australia/Adelaide' : p.lat > -28.6 ? 'Australia/Brisbane' : 'Australia/Sydney';
+    if (c === 'MX') return x > -89 ? 'America/Cancun' : x < -114.7 ? 'America/Tijuana' : 'America/Mexico_City';
     return TZ[c] || null;
   }
   /** 그곳의 벽시계 시각을 담은 Date(getHours 등이 현지 시각). 나라를 모르면 경도로 어림 */
@@ -149,7 +181,13 @@
       .filter(function (a) { return a.d < 250000; }).sort(function (x, y) { return x.s - y.s; }).slice(0, n || 1);
   }
   // 도시에 공항이 여럿일 때 장거리 국제선이 다니는 쪽(v0.7)
-  var HUB = ' CDG JFK LHR FCO MXP LAX SFO SEA LAS HNL YVR YYZ SYD MEL BNE AKL BCN MAD LIS BER MUC FRA VIE ZRH PRG BUD AMS BRU ATH IST CPH ARN OSL HEL KEF DXB CGK SPN CMB ';
+  var HUB = ' CDG JFK LHR FCO MXP LAX SFO SEA LAS HNL YVR YYZ SYD MEL BNE AKL BCN MAD LIS BER MUC FRA VIE ZRH PRG BUD AMS BRU ATH IST CPH ARN OSL HEL KEF DXB CGK SPN CMB ORD IAD OTP ';
+  // 자동으로 고르면 어색한 곳만 정해 줌: 위도, 경도, 거리(km), 공항 — v0.8
+  var PICK = [[35.48, 133.6, 65, 'YGJ'], [20.25, 105.94, 30, 'HAN'], [-8.5, 119.89, 30, 'LBJ'], [30.66, 104.07, 40, 'TFU'], [53.4, -2.98, 20, 'MAN'], [37.92, 29.12, 30, 'DNZ'], [24.48, 54.36, 40, 'AUH'], [40.85, 14.26, 40, 'NAP']];
+  function picked(p, airports) {
+    var k = PICK.filter(function (x) { return FS.haversine(p, { lat: x[0], lon: x[1] }) < x[2] * 1000; })[0], a = k && (airports || []).filter(function (x) { return x[0] === k[3]; })[0];
+    return a ? { code: a[0], name: a[1], lat: a[2], lon: a[3], cc: a[4], big: a[5], d: FS.haversine(p, { lat: a[2], lon: a[3] }) } : null;
+  }
   function hubFirst(l) { return l.filter(function (x) { return HUB.indexOf(' ' + x.code + ' ') >= 0; })[0] || l[0]; }
   function roadMin(m) { return Math.round(m * 1.3 / 1000 / 60 * 60); } // 어림: 시속 60km
 
@@ -160,6 +198,7 @@
       var A = airportsNear(from, airports, 1)[0], B = airportsNear(to, airports, 1)[0];
       // 국제선은 큰 공항끼리만(작은 공항은 국제선이 거의 없음)
       if (ca !== cb) { A = airportsNear(from, airports, 12).filter(function (x) { return x.big && x.cc === ca && x.code !== 'GMP'; })[0] || A; B = hubFirst(airportsNear(to, airports, 12).filter(function (x) { return (x.big || HUB.indexOf(' ' + x.code + ' ') >= 0) && x.cc === cb; })) || B; }
+      if (ca !== cb) B = picked(to, airports) || B;
       if (A && B && A.code !== B.code) {
         var fd = FS.haversine(A, B), air = Math.round(fd / 1000 / 750 * 60 + 40) + (ca === 'KR' && fd > 7000000 && B.lon < 30 && B.lon > -25 ? 90 : 0); // 유럽 가는 길은 돌아가서 더 걸림
         out.flights.push({ from: A, to: B, air: air, total: roadMin(A.d) + (ca === cb ? 60 : 120) + air + (ca === cb ? 20 : 50) + roadMin(B.d),
@@ -196,5 +235,5 @@
     return true;
   }
 
-  root.FSWorld = { COUNTRIES: COUNTRIES, PHRASES: PHRASES, PHRASE_KO: PHRASE_KO, FERRIES: FERRIES, PORT: PORT, countryAt: countryAt, localNow: localNow, airportsNear: airportsNear, landLinked: landLinked, planTrip: planTrip, hm: hm, applyLegs: applyLegs };
+  root.FSWorld = { COUNTRIES: COUNTRIES, PHRASES: PHRASES, PHRASE_KO: PHRASE_KO, FERRIES: FERRIES, PORT: PORT, countryAt: countryAt, setCities: setCities, localNow: localNow, airportsNear: airportsNear, landLinked: landLinked, planTrip: planTrip, hm: hm, applyLegs: applyLegs };
 })(typeof window !== 'undefined' ? window : this);
