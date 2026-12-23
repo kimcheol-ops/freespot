@@ -218,10 +218,11 @@
     });
   }
   function loadLive(p, R, cats, quiet) {
+    var my = st.seq; // 새 검색이 시작됐으면 안내 문구를 덮어쓰지도, 다시 시도하지도 않음
     var q = FS.buildOverpassQuery(p, R, cats.concat(['cctv']));
     var opts = { timeout: 45000, hedgeMs: 12000, startIndex: st.endpointStart };
     return FS.fetchHedged(FS.OVERPASS_ENDPOINTS, q, fetcher, opts)
-      .catch(function () { if (!quiet) $('#summary').textContent = '지도 서버가 바빠 8초 뒤 한 번 더 시도합니다…'; return wait(8000).then(function () { return FS.fetchHedged(FS.OVERPASS_ENDPOINTS, q, fetcher, opts); }); })
+      .catch(function (e) { if (my !== st.seq) throw e; if (!quiet) $('#summary').textContent = '지도 서버가 바빠 8초 뒤 한 번 더 시도합니다…'; return wait(8000).then(function () { return FS.fetchHedged(FS.OVERPASS_ENDPOINTS, q, fetcher, opts); }); })
       .then(function (r) {
         st.endpointStart = Math.max(0, FS.OVERPASS_ENDPOINTS.indexOf(r.url)); // 잘 되던 서버부터
         cachePut({ lat: p.lat, lon: p.lon, R: R, cats: cats.slice(), t: Date.now(), els: r.json.elements });
@@ -296,7 +297,7 @@
         st.more = false; st.lastQuery.from = 'live'; render(false); if (st.mode !== 'cctv' || st.items.length) toast('최신 자료로 바꿨어요', 1800);
       }).catch(function () { if (my === st.seq) { st.more = false; render(false); } });
     }).catch(function (e) {
-      if (e === 'stale') return;
+      if (e === 'stale' || my !== st.seq) return;
       if (!(e instanceof Error && e.message === 'offline')) console.error(e); // 프로그램 오류가 「서버가 바빠요」로 숨지 않게
       $('#summary').textContent = '자료를 못 받았습니다. 잠시 뒤 다시 해 주세요.';
       if (!st.items.length) $('#list').innerHTML = '<li><div class="li-main"><div class="li-name">지도 자료 서버가 바빠요</div><div class="li-why">잠시 뒤 같은 단추를 다시 눌러 주세요</div></div></li>';
