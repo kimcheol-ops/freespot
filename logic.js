@@ -63,7 +63,8 @@
   function fmtDist(m) { return m < 1000 ? Math.round(m) + 'm' : (m / 1000).toFixed(m < 10000 ? 1 : 0) + 'km'; }
   /** 받아 둔 해외 도시 이름이면 그 중심(지명 서버를 안 거침). 「도쿄」처럼 앞부분만 적어 여럿이면 null */
   var CITY_ALIAS = { '괌': '괌투몬', '사이판': '사이판가라판', '하와이': '호놀룰루', '와이키키': '호놀룰루', '카파도키아': '괴레메', 'LA': '로스앤젤레스', '엘에이': '로스앤젤레스', '베니스': '베네치아', '비엔나': '빈', '푸켓': '푸껫파통', '푸껫': '푸껫파통',
-    '호치민': '호찌민', '나짱': '나트랑', '싱가폴': '싱가포르', '발리': '발리쿠타', '코사무이': '꼬사무이', '연길': '옌지', '장가계': '장자제', '서안': '시안', '후지산': '가와구치코', '터키이스탄불': '이스탄불', '융프라우': '인터라켄' };
+    '호치민': '호찌민', '나짱': '나트랑', '싱가폴': '싱가포르', '발리': '발리쿠타', '코사무이': '꼬사무이', '연길': '옌지', '장가계': '장자제', '서안': '시안', '후지산': '가와구치코', '터키이스탄불': '이스탄불', '융프라우': '인터라켄',
+    '라스베가스': '라스베이거스', '라스베거스': '라스베이거스', '씨애틀': '시애틀', '벤쿠버': '밴쿠버', '멜번': '멜버른', '퀸즈타운': '퀸스타운', '플로렌스': '피렌체', '밀란': '밀라노', '바로셀로나': '바르셀로나', '세비아': '세비야', '짤츠부르크': '잘츠부르크', '쮜리히': '취리히', '두브로브닉': '두브로브니크', '암스텔담': '암스테르담', '레이카비크': '레이캬비크', '에딘버러': '에든버러', '프라그': '프라하', '상해': '상하이', '북경': '베이징', '대련': '다롄', '울란바타르': '울란바토르', '울란바트르': '울란바토르', '싸이판': '사이판가라판', '사마르칸드': '사마르칸트', '타쉬켄트': '타슈켄트', '쿠알라룸프르': '쿠알라룸푸르', '랑카위섬': '랑카위' };
   function cityOf(text, list) {
     var q = String(text || '').replace(/\s+/g, ''); q = CITY_ALIAS[q.toUpperCase()] || q; var over = (list || []).filter(function (b) { return b.cc && b.cc !== 'KR'; });
     var hit = over.filter(function (b) { return b.name === q; }); if (!hit.length && q.length > 1) hit = over.filter(function (b) { return b.name.indexOf(q) === 0; });
@@ -731,7 +732,7 @@
     dedupe: dedupe, confidence: confidence, buildIndex: buildIndex, nearby: nearby, safety: safety,
     evaluate: evaluate, rank: rank, restCombos: restCombos, shouldRequery: shouldRequery, nextRadius: nextRadius, radiusForSpeed: radiusForSpeed, markFeeDoubt: markFeeDoubt,
     OVERPASS_ENDPOINTS: OVERPASS_ENDPOINTS, buildOverpassQuery: buildOverpassQuery, fetchWithFallback: fetchWithFallback,
-    version: '0.7.1', cityOf: cityOf, isNight: isNight
+    version: '0.7.2', cityOf: cityOf, isNight: isNight
   };
   root.FS = api;
   if (typeof module !== 'undefined') module.exports = api;
