@@ -77,6 +77,25 @@
     var h = ((d.getUTCHours() * 60 + d.getUTCMinutes() + eq + p.lon * 4) / 4 - 180) * rad;
     return Math.asin(Math.sin(p.lat * rad) * Math.sin(dec) + Math.cos(p.lat * rad) * Math.cos(dec) * Math.cos(h)) / rad < -6;
   }
+  /** 해 뜨고 지는 시각과 방향(현지 날짜 y·m·d 기준, 인터넷 없이 계산). 해가 안 뜨거나 안 지는 날은 null — v0.7.7 */
+  function sunTimes(p, y, m, d) {
+    var R = Math.PI / 180, h0 = -0.833 * R, la = p.lat * R;
+    function at(t) { // 그 순간 해의 적위와 균시차(분)
+      var n = (t - Date.UTC(2000, 0, 1, 12)) / 864e5, L = 280.46 + 0.9856474 * n, g = (357.528 + 0.9856003 * n) * R, lam = (L + 1.915 * Math.sin(g) + 0.02 * Math.sin(2 * g)) * R, ep = 23.439 * R;
+      var ra = Math.atan2(Math.cos(ep) * Math.sin(lam), Math.cos(lam)) / R, e = ((L - ra) % 360 + 540) % 360 - 180;
+      return { dec: Math.asin(Math.sin(ep) * Math.sin(lam)), eq: e * 4 };
+    }
+    function edge(dir) {
+      var t = Date.UTC(y, m - 1, d, 12) - p.lon * 240000, s, c;
+      for (var i = 0; i < 4; i++) {
+        s = at(t); c = (Math.sin(h0) - Math.sin(la) * Math.sin(s.dec)) / (Math.cos(la) * Math.cos(s.dec)); if (Math.abs(c) > 1) return null;
+        t = Date.UTC(y, m - 1, d, 12) - (p.lon * 4 + s.eq) * 60000 + dir * Math.acos(c) / R * 240000;
+      }
+      var az = Math.acos(Math.max(-1, Math.min(1, (Math.sin(s.dec) - Math.sin(la) * Math.sin(h0)) / (Math.cos(la) * Math.cos(h0))))) / R;
+      return { t: new Date(Math.round(t / 60000) * 60000), az: dir < 0 ? az : 360 - az };
+    }
+    var a = edge(-1), b = edge(1); return a && b ? { rise: a, set: b } : null;
+  }
   function inKorea(p) {
     if (!(p.lat > 33 && p.lat < 38.9 && p.lon > 124.5 && p.lon < 131.95)) return false;
     // v0.5: 네모 안에 들어오던 일본 땅(대마도·이키·규슈·야마구치)은 뺌
@@ -728,7 +747,7 @@
     dedupe: dedupe, confidence: confidence, buildIndex: buildIndex, nearby: nearby, safety: safety,
     evaluate: evaluate, rank: rank, restCombos: restCombos, shouldRequery: shouldRequery, nextRadius: nextRadius, radiusForSpeed: radiusForSpeed, markFeeDoubt: markFeeDoubt,
     OVERPASS_ENDPOINTS: OVERPASS_ENDPOINTS, buildOverpassQuery: buildOverpassQuery, fetchWithFallback: fetchWithFallback,
-    version: '0.7.6', cityOf: cityOf, isNight: isNight
+    version: '0.7.7', cityOf: cityOf, isNight: isNight, sunTimes: sunTimes
   };
   root.FS = api;
   if (typeof module !== 'undefined') module.exports = api;

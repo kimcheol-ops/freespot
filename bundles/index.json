@@ -5366,5 +5366,68 @@
    "wash"
   ],
   "cc": "PH"
+ },
+ {
+  "name": "가마쿠라",
+  "lat": 35.32,
+  "lon": 139.55,
+  "radius": 3000,
+  "date": "2026-12-29",
+  "count": 1119,
+  "cats": [
+   "parking",
+   "toilet",
+   "lodging",
+   "water",
+   "convenience",
+   "mart",
+   "food",
+   "cctv",
+   "spot",
+   "wash"
+  ],
+  "cc": "JP"
+ },
+ {
+  "name": "단수이",
+  "lat": 25.17,
+  "lon": 121.442,
+  "radius": 3000,
+  "date": "2026-12-29",
+  "count": 980,
+  "cats": [
+   "parking",
+   "toilet",
+   "lodging",
+   "water",
+   "convenience",
+   "mart",
+   "food",
+   "cctv",
+   "spot",
+   "wash"
+  ],
+  "cc": "TW"
+ },
+ {
+  "name": "선전",
+  "lat": 22.54,
+  "lon": 114.055,
+  "radius": 4000,
+  "date": "2026-12-29",
+  "count": 958,
+  "cats": [
+   "parking",
+   "toilet",
+   "lodging",
+   "water",
+   "convenience",
+   "mart",
+   "food",
+   "cctv",
+   "spot",
+   "wash"
+  ],
+  "cc": "CN"
  }
 ]

@@ -723,6 +723,23 @@
 
   // ── v0.6.9 나라·도시 고르기 ──
   function saveSet() { keep('fs_set', JSON.stringify(set)); }
+  // 인터넷 없이 쓸 도시(v0.7.7): 도시 자료를 「trip」 저장 칸에 둠. 앱 버전이 바뀌어도 남음(sw.js)
+  function tripList() { return store('fs_trip').filter(function (n) { return typeof n === 'string'; }); }
+  function keepCity(b) {
+    var u = ['bundles/index.json', 'data/airports.json', 'bundles/' + encodeURIComponent(b.name) + '.json?v=' + b.date + '-' + b.count];
+    return caches.open('trip').then(function (c) { return c.addAll(u.map(function (x) { return new Request(x, { cache: 'reload' }); })); }).then(function () { store('fs_trip', tripList().filter(function (n) { return n !== b.name; }).concat(b.name)); });
+  }
+  function dropCity(name) {
+    return caches.open('trip').then(function (c) { return c.keys().then(function (ks) { return Promise.all(ks.filter(function (k) { return decodeURIComponent(new URL(k.url).pathname).slice(-(name.length + 14)) === '/bundles/' + name + '.json'; }).map(function (k) { return c.delete(k); })); }); })
+      .then(function () { store('fs_trip', tripList().filter(function (n) { return n !== name; })); });
+  }
+  function tripBox(list, cc) {
+    if (!window.caches || !('serviceWorker' in navigator)) return '';
+    var saved = tripList(), b = set.cc === cc && list.filter(function (x) { return x.name === set.city; })[0];
+    return '<div class="card"><b>✈️ 인터넷 없이 쓸 도시</b><p class="small">떠나기 전 와이파이에서 저장해 두면 인터넷이 없어도 그 도시의 주차장·화장실 목록이 나옵니다. 지도 그림은 한 번 본 곳만 보이니 가 볼 동네를 미리 한 번 열어 두세요. 앱 파일로 설치했다면 앱을 만들 때까지의 도시는 이미 들어 있어요.</p>' +
+      (b ? saved.indexOf(b.name) < 0 ? '<button type="button" data-keep="' + esc(b.name) + '">「' + esc(b.name) + '」 저장하기</button>' : '<p>「' + esc(b.name) + '」 저장돼 있어요 ✅</p>' : '<p class="small">위에서 도시를 고른 뒤 이 화면을 다시 열면 저장 단추가 나옵니다.</p>') +
+      (saved.length ? '<div class="pick">' + saved.map(function (n) { return '<button type="button" class="chip" data-drop="' + esc(n) + '" aria-label="' + esc(n) + ' 저장 지우기">' + esc(n) + ' ✕</button>'; }).join('') + '</div>' : '') + '</div>';
+  }
   function openPlace(cc) {
     cc = cc || set.cc || 'KR';
     bundleIdx.then(function (list) {
@@ -732,7 +749,7 @@
         (cities.length ? '<span class="small">바로 열리는 도시</span><div class="pick">' + cities.map(function (n) { return '<button type="button" class="chip" data-city="' + esc(n) + '" aria-pressed="' + (set.cc === cc && set.city === n) + '">' + esc(n) + '</button>'; }).join('') + '</div>' : '<p class="small">이 나라는 미리 받아 둔 도시가 아직 없어요. 아래에 도시를 적으면 인터넷에서 찾습니다(첫 검색은 1분까지 걸릴 수 있어요).</p>') +
         '<label>다른 도시 적기<input id="plCity" maxlength="40" value="' + esc(own) + '" placeholder="예: ' + (cc === 'KR' ? '정선' : '도시 이름') + '"></label>' +
         '<label class="chk"><input type="checkbox" id="plStart"' + (set.start ? ' checked' : '') + '> 앱을 열 때 이곳부터 보기</label>' +
-        '<div class="row"><button type="submit">저장하고 보기</button>' + (set.city ? '<button type="button" class="sub" data-clear="1">정한 곳 지우기</button>' : '') + '</div></form>';
+        '<div class="row"><button type="submit">저장하고 보기</button>' + (set.city ? '<button type="button" class="sub" data-clear="1">정한 곳 지우기</button>' : '') + '</div></form>' + tripBox(list, cc);
       if (!$('#placeDlg').open) $('#placeDlg').showModal();
     });
   }
@@ -745,7 +762,11 @@
   }
   $('#placeBody').addEventListener('click', function (ev) {
     var b = ev.target.closest('button'); if (!b) return;
-    if (b.dataset.city) setPlace(b.dataset.city);
+    if (b.dataset.keep) {
+      b.disabled = true; b.textContent = '저장하는 중…';
+      bundleIdx.then(function (l) { return keepCity(l.filter(function (x) { return x.name === b.dataset.keep; })[0]); }).then(function () { toast('저장했어요. 인터넷이 없어도 볼 수 있어요'); openPlace($('#plCc').value); }, function () { b.disabled = false; b.textContent = '「' + b.dataset.keep + '」 저장하기'; toast('저장하지 못했어요. 인터넷과 남은 공간을 확인해 주세요', 4000); });
+    } else if (b.dataset.drop) dropCity(b.dataset.drop).then(function () { toast('저장한 도시를 지웠어요'); openPlace($('#plCc').value); });
+    else if (b.dataset.city) setPlace(b.dataset.city);
     else if (b.dataset.clear) { set.city = ''; set.start = false; saveSet(); if (quickAt === 'set') quickAt = 'me'; $('#placeDlg').close(); toast('정한 곳을 지웠어요'); }
   });
   $('#placeBody').addEventListener('submit', function (ev) {
@@ -760,8 +781,8 @@
   ['#optStrict', '#optCctv', '#optWalk'].forEach(function (s) { $(s).onchange = function () { render(); }; });
   function updateReportCount() { var n = 0; for (var k in st.reports) n += st.reports[k].length; $('#reportCount').textContent = '지금까지 제보 ' + n + '건'; }
   $('#btnClearCache').onclick = function () {
-    if (!confirm('저장된 지도 자료와 직접 넣은 공공데이터를 지울까요? 즐겨찾기와 일기는 남습니다.')) return;
-    if (window.caches) caches.delete('tiles');
+    if (!confirm('저장된 지도 자료와 인터넷 없이 쓸 도시, 직접 넣은 공공데이터를 지울까요? 즐겨찾기와 일기는 남습니다.')) return;
+    if (window.caches) { caches.delete('tiles'); caches.delete('trip'); } store('fs_trip', []);
     idb('cache', 'readwrite', function (os) { os.clear(); }); idb('kr', 'readwrite', function (os) { os.clear(); });
     toast('저장된 지도 자료와 공공데이터를 지웠어요');
   };
@@ -796,10 +817,10 @@
     if (!$('#today').open) $('#today').showModal();
     drawToday();
   }
-  var TABS = [['course', '쉼 코스'], ['trend', '요즘 유행'], ['trip', '떠나기'], ['save', '아낀 돈'], ['diary', '한 줄 일기'], ['safe', '안심']];
+  var TABS = [['course', '쉼 코스'], ['trend', '요즘 유행'], ['sun', '해돋이'], ['trip', '떠나기'], ['save', '아낀 돈'], ['diary', '한 줄 일기'], ['safe', '안심']];
   function drawToday() {
     $('#todayTabs').innerHTML = TABS.map(function (t) { return '<button type="button" class="chip" data-tab="' + t[0] + '" aria-pressed="' + (td.tab === t[0]) + '">' + t[1] + '</button>'; }).join('');
-    ({ course: drawCourse, trend: drawTrend, trip: drawTrip, save: drawSave, diary: drawDiary, safe: drawSafe })[td.tab]();
+    ({ course: drawCourse, trend: drawTrend, sun: drawSun, trip: drawTrip, save: drawSave, diary: drawDiary, safe: drawSafe })[td.tab]();
     $('#today').scrollTop = 0;
   }
   $('#todayTabs').onclick = function (ev) { var b = ev.target.closest('[data-tab]'); if (b) { td.tab = b.dataset.tab; drawToday(); } };
@@ -845,6 +866,37 @@
     else if (d.country) { $('#today').close(); openPlace(); }
     else if (d.play) { $('#today').close(); runQuery(d.play, 'map'); }
     else if (d.ev) { var q = d.ev.split(','), p = { lat: +q[0], lon: +q[1] }; $('#today').close(); st.follow = track = false; st.mode = 'basic'; st.cats = ['parking', 'toilet']; st.flags = {}; renderChips(); goTo(p, 15); search(p); }
+  });
+
+  // ── 해돋이·해넘이(v0.7.7): 시각은 휴대폰이 직접 계산(인터넷·서버 필요 없음) ──
+  var sunKind = 'rise';
+  function drawSun() {
+    var p = centerPos(), kr = FS.inKorea(p), n = nowAt(p), rows = [], seen = {};
+    if (!kr && !airports) getAirports().then(function (a) { if (a && td.tab === 'sun' && $('#today').open) drawSun(); }); // 현지 시각을 알려고
+    function add(name, y, m, d) { var k = y + '-' + m + '-' + d; if (seen[k]) return; seen[k] = 1; rows.push([name, m + '월 ' + d + '일', FS.sunTimes(p, y, m, d)]); }
+    function day(name, plus) { var x = new Date(n.getFullYear(), n.getMonth(), n.getDate() + plus); add(name, x.getFullYear(), x.getMonth() + 1, x.getDate()); }
+    var ny = n.getMonth() === 0 && n.getDate() === 1 ? n.getFullYear() : n.getFullYear() + 1, left = Math.round((new Date(ny, 0, 1) - new Date(n.getFullYear(), n.getMonth(), n.getDate())) / 864e5);
+    if (left <= 31) add(left ? '🎍 새해 첫날' : '🎍 오늘, 새해 첫날', ny, 1, 1);
+    day('오늘', 0); day('내일', 1);
+    function cell(e) { return clock(W5.localNow(p, airports, e.t)) + ' <small>' + T6.dirKo(e.az) + '쪽</small>'; }
+    var ready = kr || airports;
+    $('#todayBody').innerHTML = '<p class="small">지금 보고 있는 곳 기준이에요. 지도를 옮기거나 다른 도시를 찾으면 그곳 시각이 나옵니다.</p>' +
+      (!ready ? '<p>현지 시각을 알아보는 중…</p>' : '<table class="sun"><tr><th></th><th>🌅 해 뜸</th><th>🌇 해 짐</th></tr>' + rows.map(function (r) {
+        return '<tr><th>' + r[0] + '<small>' + r[1] + '</small></th>' + (r[2] ? '<td>' + cell(r[2].rise) + '</td><td>' + cell(r[2].set) + '</td>' : '<td colspan="2">해가 하루 종일 뜨지 않거나 지지 않는 날</td>') + '</tr>'; }).join('') + '</table>') +
+      '<p class="small">바다처럼 앞이 트인 곳에서 해 윗부분이 보이기 시작하는 시각을 계산했어요. 산이나 건물이 있으면 더 늦게 보입니다. 30분 먼저 도착하면 여유로워요.</p>' +
+      '<button type="button" class="wide" data-near="1">🔎 이 근처 전망대·바닷가·공원 찾기</button>' +
+      (kr ? '<h4>돈 안 드는 이름난 바닷가</h4><div class="pick">' + [['rise', '해돋이'], ['set', '해넘이']].map(function (k) { return '<button type="button" class="chip" data-kind="' + k[0] + '" aria-pressed="' + (sunKind === k[0]) + '">' + k[1] + '</button>'; }).join('') + '</div><ul class="evs">' +
+        T6.sunSpots(p, sunKind).slice(0, 6).map(function (s) { var y = left <= 31 ? [ny, 1, 1] : [n.getFullYear(), n.getMonth() + 1, n.getDate()], t = FS.sunTimes(s, y[0], y[1], y[2]);
+          return '<li><b>' + esc(s.n) + '</b><span class="small">' + esc(s.at) + ' · ' + FS.fmtDist(s.d) + ' · ' + y[1] + '월 ' + y[2] + '일 ' + clock(W5.localNow(s, airports, t[sunKind].t)) + (sunKind === 'rise' ? ' 해 뜸' : ' 해 짐') + '</span><span class="src"><button type="button" data-go="' + s.lat + ',' + s.lon + '">주변 주차·화장실</button></span></li>'; }).join('') +
+        '</ul><p class="small">쉼표지도가 고른 곳이에요(순위 아님). 바닷가는 돈이 안 들지만 주차는 유료일 수 있어요. 새해 첫날은 길과 주차장을 막거나 행사가 바뀔 수 있으니 그 시·군 누리집을 먼저 확인하세요.</p>' : '') +
+      '<p class="card">⚠️ 해 뜨기 전은 가장 춥고 어둡습니다. 두꺼운 옷과 손전등을 챙기고, 방파제·갯바위·얼음 위에는 올라가지 마세요. 차 안에서 난로를 켜고 자면 위험합니다.</p>';
+  }
+  $('#todayBody').addEventListener('click', function (ev) {
+    var b = ev.target.closest('button'); if (!b || td.tab !== 'sun') return; var d = b.dataset, y = $('#today').scrollTop;
+    if (d.kind) { sunKind = d.kind; drawSun(); $('#today').scrollTop = y; return; }
+    if (!d.near && !d.go) return;
+    var q = d.go && d.go.split(','), p = q ? { lat: +q[0], lon: +q[1] } : centerPos();
+    $('#today').close(); st.mode = 'basic'; st.cats = q ? ['parking', 'toilet'] : ['spot']; st.flags = {}; renderChips(); if (q) { st.follow = track = false; goTo(p, 15); } search(p);
   });
 
   // 날씨: 열쇠 없는 무료 Open-Meteo. 정확한 위치 대신 약 10km 단위로 뭉갠 좌표만 보냄

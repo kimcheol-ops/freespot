@@ -1,9 +1,9 @@
 // 쉼표지도 오프라인용: 앱 화면은 미리 저장, 지도 타일은 본 것만 저장
-var V = 'freespot-v0.7.6';
+var V = 'freespot-v0.7.7';
 var SHELL = ['./', 'index.html', 'style.css', 'logic.js', 'rest.js', 'world.js', 'trend.js', 'config.json', 'app.js', 'manifest.json', 'icon.svg',
   'lib/leaflet.css', 'lib/leaflet.js'];
 self.addEventListener('install', function (e) { e.waitUntil(caches.open(V).then(function (c) { return c.addAll(SHELL.map(function (u) { return new Request(u, { cache: 'reload' }); })); }).then(function () { return self.skipWaiting(); })); });
-self.addEventListener('activate', function (e) { e.waitUntil(caches.keys().then(function (ks) { return Promise.all(ks.filter(function (k) { return k !== V && k !== 'tiles'; }).map(function (k) { return caches.delete(k); })); }).then(function () { return self.clients.claim(); })); });
+self.addEventListener('activate', function (e) { e.waitUntil(caches.keys().then(function (ks) { return Promise.all(ks.filter(function (k) { return k !== V && k !== 'tiles' && k !== 'trip'; }).map(function (k) { return caches.delete(k); })); }).then(function () { return self.clients.claim(); })); });
 
 // 지도 그림: 한 번 본 것은 7일 동안 저장본을 씀(무료 지도 서버와 데이터 요금을 아낌). 인터넷이 없으면 오래된 것도 보여 줌
 var TILE_MAX = 1500, TILE_MS = 7 * 864e5, puts = 0;

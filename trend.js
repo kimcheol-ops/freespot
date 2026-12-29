@@ -46,6 +46,30 @@
   /** 노래·영상: 아이와 볼 때는 「자극적인 가사」 표시가 붙은 것을 뺌 */
   function songsFor(rows, age) { return (rows || []).filter(function (r) { return age !== 'kid' || !r[4]; }); }
 
+  // 해돋이·해넘이로 알려진 바닷가(입장료 없는 곳을 직접 고름. 좌표는 오픈스트리트맵 2026-12-29) — v0.7.7
+  var SUNS = [
+    ['정동진해변', '강원 강릉', 37.69765, 129.02536, 'rise'],
+    ['경포해변', '강원 강릉', 37.80447, 128.90529, 'rise'],
+    ['속초해수욕장', '강원 속초', 38.18813, 128.60566, 'rise'],
+    ['추암해변', '강원 동해', 37.47854, 129.15689, 'rise'],
+    ['호미곶 해맞이광장', '경북 포항', 36.07602, 129.56602, 'rise'],
+    ['문무대왕릉 앞 바다', '경북 경주', 35.73812, 129.48687, 'rise'],
+    ['간절곶', '울산 울주', 35.35921, 129.36178, 'rise'],
+    ['해운대해수욕장', '부산', 35.15928, 129.1586, 'rise'],
+    ['광안리해수욕장', '부산', 35.15088, 129.11678, 'rise'],
+    ['다대포해수욕장', '부산', 35.04819, 128.96601, 'set'],
+    ['을왕리해수욕장', '인천', 37.44692, 126.37236, 'set'],
+    ['꽃지해수욕장', '충남 태안', 36.4871, 126.33554, 'set'],
+    ['대천해수욕장', '충남 보령', 36.31133, 126.51272, 'set'],
+    ['변산해수욕장', '전북 부안', 35.68031, 126.53112, 'set'],
+    ['땅끝마을', '전남 해남', 34.29843, 126.52938, 'both']];
+  /** 볼 만한 곳을 가까운 순서로. kind: 'rise' | 'set' */
+  function sunSpots(p, kind) {
+    return SUNS.filter(function (x) { return x[4] === kind || x[4] === 'both'; }).map(function (x) { var q = { lat: x[2], lon: x[3] }; return { n: x[0], at: x[1], lat: x[2], lon: x[3], d: FS.haversine(p, q) }; }).sort(function (a, b) { return a.d - b.d; });
+  }
+  /** 방위각 → 여덟 방향 */
+  function dirKo(az) { return ['북', '북동', '동', '남동', '남', '남서', '서', '북서'][Math.round(az / 45) % 8]; }
+
   /** 나만의 템플릿 검사(백업 파일에서 온 것도 같은 검사를 거침). 쓸 수 없으면 null */
   function cleanSet(x, modes) {
     if (!x || typeof x !== 'object' || typeof x.n !== 'string' || !x.n.trim()) return null;
@@ -59,5 +83,5 @@
     if (i >= 0) out[i] = x; else if (out.length >= 20) return null; else out.push(x);
     return out;
   }
-  root.FSTrend = { AGES: AGES, PLAY: PLAY, LINKS: LINKS, eventsFor: eventsFor, fillEvents: fillEvents, songsFor: songsFor, cleanSet: cleanSet, putSet: putSet };
+  root.FSTrend = { AGES: AGES, PLAY: PLAY, LINKS: LINKS, eventsFor: eventsFor, fillEvents: fillEvents, songsFor: songsFor, cleanSet: cleanSet, putSet: putSet, SUNS: SUNS, sunSpots: sunSpots, dirKo: dirKo };
 })(typeof window !== 'undefined' ? window : this);
