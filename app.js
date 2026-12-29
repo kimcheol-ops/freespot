@@ -382,7 +382,7 @@
     $('#list').innerHTML = '<li class="camtop"><div class="camsum"><span><b>' + sum(100) + '</b>대<small>100m 안</small></span><span><b>' + sum(300) + '</b>대<small>300m 안</small></span><span><b>' + sum(1000) + '</b>대<small>1km 안</small></span></div>' +
       '<button type="button" data-live="1" class="bigbtn">📺 실시간 영상 보는 곳</button></li>' +
       (near.map(function (e, i) { var w = FS.dirTo(p, e.it); return '<li data-i="' + i + '"><div class="badge" style="background:#0f172a"><i style="transform:rotate(' + w.deg + 'deg)">↑</i></div><div class="li-main"><div class="li-name">' + w.ko + ' · 카메라 ' + e.n + '대</div><div class="li-why">누르면 지도에서 보여 드려요</div></div><div class="li-dist">' + FS.fmtDist(e.d) + '<small>' + FS.travelText(e.d) + '</small></div></li>'; }).join('') ||
-        '<li><div class="li-main"><div class="li-name">이 근처는 앱에 CCTV 자료가 없어요</div><div class="li-why">CCTV가 없다는 뜻은 아닙니다. ' + (FS.inKorea(p) ? '전국 자료를 날마다 이어 넣는 중이에요.' : '해외는 지도 사용자가 올린 것만 나와요.') + (st.more ? ' 다른 자료도 찾는 중…' : '') + '</div></div></li>');
+        '<li><div class="li-main"><div class="li-name">이 근처는 앱에 CCTV 자료가 없어요</div><div class="li-why">CCTV가 없다는 뜻은 아닙니다. ' + (FS.inKorea(p) ? '이 시·군이 공공자료에 아직 올리지 않았을 수 있어요.' : '해외는 지도 사용자가 올린 것만 나와요.') + (st.more ? ' 다른 자료도 찾는 중…' : '') + '</div></div></li>');
     $('#list').onclick = function (ev) { if (ev.target.closest('[data-live]')) return $('#live').showModal(); var li = ev.target.closest('li[data-i]'); if (li) pick(+li.dataset.i); };
     $('#summary').textContent = 'CCTV ' + rows.length + '곳 · 가까운 순';
     if (fit) fitRows(near, p);
