@@ -5324,5 +5324,47 @@
    "wash"
   ],
   "cc": "JP"
+ },
+ {
+  "name": "닛코",
+  "lat": 36.75,
+  "lon": 139.605,
+  "radius": 4000,
+  "date": "2026-12-23",
+  "count": 310,
+  "cats": [
+   "parking",
+   "toilet",
+   "lodging",
+   "water",
+   "convenience",
+   "mart",
+   "food",
+   "cctv",
+   "spot",
+   "wash"
+  ],
+  "cc": "JP"
+ },
+ {
+  "name": "푸에르토프린세사",
+  "lat": 9.74,
+  "lon": 118.74,
+  "radius": 4000,
+  "date": "2026-12-23",
+  "count": 411,
+  "cats": [
+   "parking",
+   "toilet",
+   "lodging",
+   "water",
+   "convenience",
+   "mart",
+   "food",
+   "cctv",
+   "spot",
+   "wash"
+  ],
+  "cc": "PH"
  }
 ]
