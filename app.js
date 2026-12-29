@@ -50,18 +50,28 @@
   // v0.6.2 시·도, 시·군, 국립공원이 공개한 화장실(앱에 들어 있음). 칸 순서는 tools/make_data.py WC 와 같아야 함
   var WC_COLS = ['화장실명', '구분', '소재지도로명주소', '관리기관명', '개방시간', '장애인용대변기수', '기저귀교환대유무', '화장실입구CCTV설치유무', '위도', '경도', '데이터기준일자'];
   var krParking = krCells('parking', PK_COLS), krToilet = krCells('toilet', WC_COLS), krCctv = krCells('cctv', ['위도', '경도', '카메라대수'], 10);
+  /** 앱에 든 자료 받기. 처음 연 날은 sw.js 가 아직 저장하지 못하므로 여기서 같은 저장본에 넣음(안드로이드 앱에서는 ready 가 오지 않아 저장 안 함) */
+  function getData(url, opt) {
+    return fetch(url, opt).then(function (r) {
+      if (!r.ok) throw 0;
+      var sw = navigator.serviceWorker;
+      if (window.caches && sw && !sw.controller) { var cp = r.clone(); sw.ready.then(function () { return caches.open('freespot-v' + FS.version); }).then(function (c) { return c.put(url, cp); }).catch(function () { }); }
+      return r.json();
+    });
+  }
   function krCells(kind, cols, per) { per = per || 4; // 1도를 나눈 칸 수
-    var pkIdx = null, pkCells = {}; return function (p, R) {
+    var pkIdx = null, pkCells = {}; return function get(p, R) {
+    get.failed = false; // 자료가 없는 것과 못 받은 것을 구별
     if (!FS.inKorea(p)) return Promise.resolve([]);
-    pkIdx = pkIdx || fetch('data/kr/' + kind + '/index.json', { cache: 'no-cache' }).then(function (r) { if (!r.ok) throw 0; return r.json(); }).catch(function () { pkIdx = null; return { cells: [] }; });
+    pkIdx = pkIdx || getData('data/kr/' + kind + '/index.json', { cache: 'no-cache' }).catch(function () { pkIdx = null; get.failed = true; return { cells: [] }; });
     return pkIdx.then(function (ix) {
       var dLat = R / 111000, dLon = R / (111000 * Math.cos(p.lat * Math.PI / 180)), jobs = [];
       for (var a = Math.floor((p.lat - dLat) * per); a <= Math.floor((p.lat + dLat) * per); a++)
         for (var b = Math.floor((p.lon - dLon) * per); b <= Math.floor((p.lon + dLon) * per); b++) (function (k) {
           if (ix.cells.indexOf(k) < 0) return;
-          jobs.push(pkCells[k] || (pkCells[k] = fetch('data/kr/' + kind + '/' + k + '.json?v=' + ix.date).then(function (r) { if (!r.ok) throw 0; return r.json(); }).then(function (rows) {
+          jobs.push(pkCells[k] || (pkCells[k] = getData('data/kr/' + kind + '/' + k + '.json?v=' + ix.date).then(function (rows) {
             return rows.map(function (row, i) { var o = {}; cols.forEach(function (c, j) { o[c] = String(row[j]); }); return FS.fromKrRow(kind, o, k + ':' + i); }).filter(Boolean);
-          }).catch(function () { delete pkCells[k]; return []; })));
+          }).catch(function () { delete pkCells[k]; get.failed = true; return []; })));
         })(a + '_' + b);
       return Promise.all(jobs).then(function (xs) { return [].concat.apply([], xs).filter(function (it) { return FS.haversine(p, it) <= R; }); });
     });
@@ -381,10 +391,11 @@
     }
     $('#list').innerHTML = '<li class="camtop"><div class="camsum"><span><b>' + sum(100) + '</b>대<small>100m 안</small></span><span><b>' + sum(300) + '</b>대<small>300m 안</small></span><span><b>' + sum(1000) + '</b>대<small>1km 안</small></span></div>' +
       '<button type="button" data-live="1" class="bigbtn">📺 실시간 영상 보는 곳</button></li>' +
-      (near.map(function (e, i) { var w = FS.dirTo(p, e.it); return '<li data-i="' + i + '"><div class="badge" style="background:#0f172a"><i style="transform:rotate(' + w.deg + 'deg)">↑</i></div><div class="li-main"><div class="li-name">' + w.ko + ' · 카메라 ' + e.n + '대</div><div class="li-why">누르면 지도에서 보여 드려요</div></div><div class="li-dist">' + FS.fmtDist(e.d) + '<small>' + FS.travelText(e.d) + '</small></div></li>'; }).join('') ||
-        '<li><div class="li-main"><div class="li-name">이 근처는 앱에 CCTV 자료가 없어요</div><div class="li-why">CCTV가 없다는 뜻은 아닙니다. ' + (FS.inKorea(p) ? '이 시·군이 공공자료에 아직 올리지 않았을 수 있어요.' : '해외는 지도 사용자가 올린 것만 나와요.') + (st.more ? ' 다른 자료도 찾는 중…' : '') + '</div></div></li>');
+      (near.map(function (e, i) { var w = FS.dirTo(p, e.it); return '<li data-i="' + i + '"><div class="badge" style="background:#0f172a"><i style="transform:rotate(' + w.deg + 'deg)">↑</i></div><div class="li-main"><div class="li-name">' + w.ko + ' · 카메라 ' + e.n + '대</div><div class="li-why">누르면 지도에서 보여 드려요</div></div><div class="li-dist">' + FS.fmtDist(e.d) + '<small>' + FS.travelText(e.d) + '</small></div></li>'; }).join('') || (
+        krCctv.failed ? '<li><div class="li-main"><div class="li-name">CCTV 자료를 받지 못했어요</div><div class="li-why">인터넷 연결을 확인하고 CCTV 단추를 다시 눌러 주세요</div></div></li>' :
+        '<li><div class="li-main"><div class="li-name">이 근처는 앱에 CCTV 자료가 없어요</div><div class="li-why">CCTV가 없다는 뜻은 아닙니다. ' + (FS.inKorea(p) ? '이 시·군이 공공자료에 아직 올리지 않았을 수 있어요.' : '해외는 지도 사용자가 올린 것만 나와요.') + (st.more ? ' 다른 자료도 찾는 중…' : '') + '</div></div></li>'));
     $('#list').onclick = function (ev) { if (ev.target.closest('[data-live]')) return $('#live').showModal(); var li = ev.target.closest('li[data-i]'); if (li) pick(+li.dataset.i); };
-    $('#summary').textContent = 'CCTV ' + rows.length + '곳 · 가까운 순';
+    $('#summary').textContent = !rows.length && krCctv.failed ? 'CCTV 자료를 받지 못했어요' : 'CCTV ' + rows.length + '곳 · 가까운 순';
     if (fit) fitRows(near, p);
   }
   function esc(s) { return String(s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); }

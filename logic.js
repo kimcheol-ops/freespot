@@ -747,7 +747,7 @@
     dedupe: dedupe, confidence: confidence, buildIndex: buildIndex, nearby: nearby, safety: safety,
     evaluate: evaluate, rank: rank, restCombos: restCombos, shouldRequery: shouldRequery, nextRadius: nextRadius, radiusForSpeed: radiusForSpeed, markFeeDoubt: markFeeDoubt,
     OVERPASS_ENDPOINTS: OVERPASS_ENDPOINTS, buildOverpassQuery: buildOverpassQuery, fetchWithFallback: fetchWithFallback,
-    version: '0.8.1', cityOf: cityOf, isNight: isNight, sunTimes: sunTimes
+    version: '0.8.2', cityOf: cityOf, isNight: isNight, sunTimes: sunTimes
   };
   root.FS = api;
   if (typeof module !== 'undefined') module.exports = api;
