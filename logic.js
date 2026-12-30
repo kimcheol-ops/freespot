@@ -622,7 +622,47 @@
       if (sf.cams) why.push('CCTV ' + sf.cams + '대');
       out.push({ it: p, d: d, score: s, why: why, toilet: t, store: store, water: water, safety: sf });
     });
+    if (ctx.camps) out = out.concat(campSets(items, origin, ctx, tIdx, sIdx, P, now));
     return out.sort(function (a, b) { return b.score - a.score; });
+  }
+  /** 쉼 세트에 넣을 야영장(v0.9.2): 유료로 알려진 곳·겨울에 쉬는 곳·화장실을 모르는 곳은 뺌. 가까운 10곳 */
+  function campSets(items, origin, ctx, tIdx, sIdx, P, now) {
+    var m = now.getMonth(), cold = m === 11 || m < 2;
+    return items.filter(function (it) { return isCamp(it) && it.access !== 'private' && it.fee !== 'paid' && !(cold && it.extra.winter === 'N'); })
+      .map(function (it) { return { it: it, d: haversine(origin, it) }; }).sort(function (a, b) { return a.d - b.d; }).slice(0, 10).map(function (x) {
+        var it = x.it, am = it.extra.amen || '', own = /화장실 [1-9]/.test(am) || !!it.extra.toilets, t = own ? null : nearby(tIdx, it, P.comboToiletRadius).filter(function (n) { return n.it.access !== 'private' && n.it.fee !== 'paid'; })[0];
+        if (!own && !t) return null;
+        var store = nearby(sIdx, it, P.comboStoreRadius)[0], sf = safety(it, ctx.cctvIndex, P), why = ['텐트 칠 수 있는 야영장', own ? '안에 화장실' : '화장실 ' + fmtDist(t.d)];
+        if (/전기/.test(am) || it.extra.power) why.push('전기'); if (/온수/.test(am)) why.push('온수');
+        if (store) why.push((store.it.cat === 'mart' ? '마트 ' : '편의점 ') + fmtDist(store.d));
+        if (cold && it.extra.winter !== 'Y') why.push('겨울 운영 확인'); if (it.fee !== 'free') why.push('요금·빈자리 전화 확인');
+        return { it: it, d: x.d, score: 1 / (1 + x.d / 8000) + (it.fee === 'free' ? (it._doubt ? 0.15 : 0.5) : 0) + 0.4 + (store ? 0.25 * (1 - store.d / P.comboStoreRadius) : 0) + 0.2 * sf.score, why: why, toilet: t, store: store, water: null, safety: sf };
+      }).filter(Boolean);
+  }
+  /** 현장 기록 집계(v0.9.2): 앱이 「무료」라고 한 곳 가운데 실제로 맞은 곳. 한 곳을 여러 번 적었으면 마지막 것만. said 가 없는 예전 기록은 정확도에서 뺌 */
+  function fieldStats(reports) {
+    var o = { places: 0, ok: 0, bad: 0, freeN: 0, freeOk: 0, rate: null, last: [] };
+    Object.keys(reports || {}).forEach(function (id) {
+      var a = (Array.isArray(reports[id]) ? reports[id] : []).filter(function (r) { return r && r.type; }), r = a[a.length - 1]; if (!r) return;
+      o.places++; if (r.type === 'ok') o.ok++; else o.bad++;
+      if (r.said === 'free' && (r.type === 'ok' || r.type === 'paid')) { o.freeN++; if (r.type === 'ok') o.freeOk++; } // 닫힘·없어짐은 요금이 맞았는지 알 수 없음
+      o.last.push({ id: id, type: r.type, said: r.said, n: r.n || '', t: r.t || 0 });
+    });
+    if (o.freeN) o.rate = o.freeOk / o.freeN; o.last.sort(function (a, b) { return b.t - a.t; }); return o;
+  }
+
+  /** 백업 파일의 현장 기록을 지금 기록에 합침. 모양이 다른 것은 버리고 같은 시각의 기록은 한 번만 */
+  function mergeReports(mine, add) {
+    if (!add || typeof add !== 'object' || Array.isArray(add)) return mine;
+    Object.keys(add).slice(0, 5000).forEach(function (id) {
+      if (!/^[\w:.\/-]{1,80}$/.test(id) || id === '__proto__' || !Array.isArray(add[id])) return; var a = Array.isArray(mine[id]) ? mine[id] : [];
+      add[id].slice(0, 50).forEach(function (r) {
+        if (!r || ['ok', 'paid', 'closed', 'gone', 'dirty'].indexOf(r.type) < 0 || !isFinite(r.t) || a.some(function (x) { return x.t === +r.t; })) return;
+        var x = { type: r.type, t: +r.t }; if (typeof r.said === 'string') x.said = r.said.slice(0, 10); if (typeof r.n === 'string') x.n = r.n.slice(0, 40); a.push(x);
+      });
+      if (a.length) mine[id] = a.sort(function (x, y) { return x.t - y.t; });
+    });
+    return mine;
   }
 
   // ───────────────────────── 조회 계획 ─────────────────────────
@@ -794,7 +834,7 @@
     dedupe: dedupe, confidence: confidence, buildIndex: buildIndex, nearby: nearby, safety: safety,
     evaluate: evaluate, rank: rank, restCombos: restCombos, shouldRequery: shouldRequery, nextRadius: nextRadius, radiusForSpeed: radiusForSpeed, markFeeDoubt: markFeeDoubt,
     OVERPASS_ENDPOINTS: OVERPASS_ENDPOINTS, buildOverpassQuery: buildOverpassQuery, fetchWithFallback: fetchWithFallback,
-    version: '0.9.1', cityOf: cityOf, isNight: isNight, sunTimes: sunTimes, shelterNow: shelterNow, shelterMaybeShut: shelterMaybeShut, isCamp: isCamp, cellsIn: cellsIn, mapLink: mapLink, meText: meText, smsHref: smsHref
+    version: '0.9.2', cityOf: cityOf, isNight: isNight, sunTimes: sunTimes, shelterNow: shelterNow, shelterMaybeShut: shelterMaybeShut, isCamp: isCamp, cellsIn: cellsIn, fieldStats: fieldStats, mergeReports: mergeReports, mapLink: mapLink, meText: meText, smsHref: smsHref
   };
   root.FS = api;
   if (typeof module !== 'undefined') module.exports = api;

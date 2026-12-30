@@ -8,7 +8,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="lib/leaflet.css">
-<link rel="stylesheet" href="style.css?v=0.9.1">
+<link rel="stylesheet" href="style.css?v=0.9.2">
 </head>
 <body>
 <header id="top">
@@ -92,6 +92,7 @@
   <div id="importLog" class="small"></div>
   <h4>내 제보</h4>
   <p class="small" id="reportCount"></p>
+  <div class="row"><button id="btnReports" type="button" hidden>현장 기록 보내기</button></div>
   <h4>내 기록 백업</h4>
   <p class="small">아낀 돈·일기·즐겨찾기·나만의 템플릿은 이 휴대폰에만 있습니다. 가끔 파일로 저장해 두세요.</p>
   <div class="row"><button id="btnBackup" type="button">파일로 저장</button><label class="btnlike">되돌리기<input type="file" id="restoreFile" accept=".json,application/json" hidden></label></div>
@@ -102,10 +103,10 @@
 </dialog>
 
 <script src="lib/leaflet.js"></script>
-<script src="logic.js?v=0.9.1"></script>
-<script src="rest.js?v=0.9.1"></script>
-<script src="world.js?v=0.9.1"></script>
-<script src="trend.js?v=0.9.1"></script>
-<script src="app.js?v=0.9.1"></script>
+<script src="logic.js?v=0.9.2"></script>
+<script src="rest.js?v=0.9.2"></script>
+<script src="world.js?v=0.9.2"></script>
+<script src="trend.js?v=0.9.2"></script>
+<script src="app.js?v=0.9.2"></script>
 </body>
 </html>

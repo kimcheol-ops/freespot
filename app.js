@@ -7,7 +7,7 @@
     basic: ['parking', 'toilet', 'lodging', 'convenience'],
     free: ['parking', 'toilet', 'lodging', 'water'],
     urgent: ['toilet'],
-    rest: ['parking', 'toilet', 'convenience', 'mart', 'water'],
+    rest: ['parking', 'toilet', 'convenience', 'mart', 'water', 'lodging'],
     safe: ['parking', 'toilet', 'convenience', 'lodging'],
     cctv: []
   };
@@ -81,7 +81,7 @@
     });
   }; }
   function krInBox(p, R) { return Promise.all([krStored(p, R), krParking(p, R), krToilet(p, R), krCctv(p, Math.min(R, 5000)),
-    krCamp(p, st.flags && st.flags.camp ? Math.max(R, 20000) : R), krShelter(p, st.flags && st.flags.shelter ? Math.max(R, 5000) : R)]).then(function (r) { // 야영장·쉼터만 볼 때는 더 멀리까지
+    krCamp(p, st.flags && st.flags.camp ? Math.max(R, 20000) : st.mode === 'rest' ? Math.max(R, 15000) : R), krShelter(p, st.flags && st.flags.shelter ? Math.max(R, 5000) : R)]).then(function (r) { // 야영장·쉼터만 볼 때는 더 멀리까지
     return r[0].concat(r[1], r[2], r[3], r[4], r[5].filter(function (it) { return FS.shelterNow(it.extra.season, nowAt(p)); })); }); } // 철이 아닌 쉼터는 뺌
   function krStored(p, R) {
     var dLat = R / 111000, dLon = R / (111000 * Math.cos(p.lat * Math.PI / 180));
@@ -369,7 +369,7 @@
     layer.clearLayers(); cctvLayer.clearLayers();
     var p = st.pos; if (!p) return;
     if (st.mode === 'cctv') return renderCctv(p, fit);
-    var ctx = { now: nowAt(p), cats: st.cats, strictFree: $('#optStrict').checked, cctvIndex: st.cctvIdx };
+    var ctx = { now: nowAt(p), cats: st.cats, strictFree: $('#optStrict').checked, cctvIndex: st.cctvIdx, camps: true };
     var rows, dropped = 0;
     if (st.mode === 'rest') {
       rows = FS.restCombos(st.items, p, ctx).slice(0, 40);
@@ -391,7 +391,7 @@
         '<div class="li-why">' + feeTag(it) + e.why.filter(function (w) { return !/^무료|요금 모름/.test(w); }).map(function (w) { return '<span class="tag' + (/닫힘|엇갈림/.test(w) ? ' warn' : '') + '">' + esc(w) + '</span>'; }).join('') + '</div></div>' +
         '<div class="li-dist">' + FS.fmtDist(e.d) + '<small>' + FS.travelText(e.d) + '</small></div></li>';
     }).join('');
-    var rule = st.mode === 'rest' ? '<li class="rule">차 안에서 쉬기만 하세요. 공영주차장에서 텐트·취사·불 피우기는 과태료 30만~50만 원입니다. <button type="button" data-rule="1">차박 안전 보기</button></li>' : '';
+    var rule = st.mode === 'rest' ? '<li class="rule">차 안에서 쉬기만 하세요. 공영주차장에서 텐트·취사·불 피우기는 과태료 30만~50만 원입니다. 텐트는 목록의 야영장에서 치세요. <button type="button" data-rule="1">차박 안전 보기</button></li>' : '';
     $('#list').innerHTML = rule + (html || '<li><div class="li-main"><div class="li-name">' + (st.more ? '가까운 자료에는 없어서 더 받는 중입니다' : '조건에 맞는 곳이 없습니다') + '</div><div class="li-why">' +
       (st.flags.shelter ? '쉼터 자료를 공개한 곳만 나옵니다. 여기에 없으면 가까운 주민센터·도서관·은행도 쉼터인 경우가 많으니 전화로 물어보세요. ' : '') +
       (Object.keys(st.flags).some(function (k) { return st.flags[k]; }) ? '위쪽 거르기(지금 열림·24시간 등)를 끄거나 ' : '') + '분류를 더 고르거나 지도를 옮겨 다시 찾아 보세요.</div></div></li>');
@@ -464,7 +464,7 @@
     $('#detailBody').querySelector('.rep').onclick = function (ev) {
       var b = ev.target.closest('[data-r]'); if (!b) return;
       if (b.dataset.r === 'undo') { (it.mergedIds || [it.id]).forEach(function (id) { delete st.reports[id]; }); keep('fs_reports', JSON.stringify(st.reports)); $('#detail').close(); toast('제보를 지웠어요. 다시 찾을게요'); return search(st.pos, { quiet: true }); }
-      (st.reports[it.id] = st.reports[it.id] || []).push({ type: b.dataset.r, t: Date.now() });
+      (st.reports[it.id] = st.reports[it.id] || []).push({ type: b.dataset.r, t: Date.now(), said: it._doubt || it.feeInferred ? it.fee + '?' : it.fee, n: title(it).slice(0, 40) }); // said: 그때 앱이 보여 준 요금
       keep('fs_reports', JSON.stringify(st.reports));
       it.reports = (it.reports || []).concat([{ type: b.dataset.r, t: Date.now() }]);
       if (b.dataset.r === 'paid') { it.fee = 'paid'; it.feeInferred = false; }
@@ -909,7 +909,17 @@
   $('#btnMore').onclick = function () { updateReportCount(); renderFavs(); $('#menu').showModal(); };
   $('#btnSort').onclick = function (ev) { ev.stopPropagation(); st.sort = st.sort === 'dist' ? 'score' : 'dist'; render(); };
   ['#optStrict', '#optCctv', '#optWalk'].forEach(function (s) { $(s).onchange = function () { render(); }; });
-  function updateReportCount() { var n = 0; for (var k in st.reports) n += st.reports[k].length; $('#reportCount').textContent = '지금까지 제보 ' + n + '건'; }
+  function updateReportCount() { var n = 0; for (var k in st.reports) n += st.reports[k].length; 
+    var s = FS.fieldStats(st.reports), KO = { ok: '맞음', paid: '유료였음', closed: '닫힘', gone: '없어짐', dirty: '이용 불편' };
+    $('#reportCount').innerHTML = !n ? '가 본 곳을 눌러 「맞아요」「유료였어요」를 적으면, 앱의 「무료」 표시가 실제로 얼마나 맞는지 여기서 보여 드려요.' :
+      '가 본 곳 <b>' + s.places + '</b>곳 · 맞음 ' + s.ok + ' · 다름 ' + s.bad + (s.freeN ? '<br>앱이 「무료」라고 한 ' + s.freeN + '곳 가운데 <b>' + s.freeOk + '곳(' + Math.round(s.rate * 100) + '%)</b>이 정말 무료였어요' + (s.freeN < 20 ? ' (20곳은 넘어야 믿을 만해요)' : '') : '') +
+      s.last.slice(0, 5).map(function (x) { return '<br>· ' + esc(x.n || '이름 없음') + ' — ' + (KO[x.type] || esc(x.type)); }).join('');
+    $('#btnReports').hidden = !n; }
+  $('#btnReports').onclick = function () { // 장소 이름과 결과만. 내 위치는 넣지 않음
+    var s = FS.fieldStats(st.reports), KO = { ok: '맞음', paid: '유료였음', closed: '닫힘', gone: '없어짐', dirty: '이용 불편' };
+    var t = '[쉼표지도 현장 기록] ' + s.places + '곳' + (s.freeN ? ' · 무료 표시 ' + s.freeOk + '/' + s.freeN + ' 맞음' : '') + '\n' + s.last.slice(0, 100).map(function (x) { var d = new Date(x.t); return (d.getMonth() + 1) + '/' + d.getDate() + ' ' + (x.n || x.id) + ' · 앱: ' + ({ free: '무료', 'free?': '무료?', paid: '유료', mixed: '일부 유료' }[x.said] || '모름') + ' → ' + (KO[x.type] || x.type); }).join('\n');
+    if (navigator.share) navigator.share({ text: t }).catch(function () { }); else copyText(t, '현장 기록을 복사했어요');
+  };
   $('#btnClearCache').onclick = function () {
     if (!confirm('저장된 지도 자료와 인터넷 없이 쓸 도시, 직접 넣은 공공데이터를 지울까요? 즐겨찾기와 일기는 남습니다.')) return;
     if (window.caches) { caches.delete('tiles'); caches.delete('trip'); caches.delete('kr'); } store('fs_trip', []);
@@ -1238,7 +1248,7 @@
   // 내 기록 백업: 휴대폰을 바꾸거나 브라우저 자료를 지워도 되돌릴 수 있게
   var MINE = ['fs_saved', 'fs_diary', 'fs_favs'];
   $('#btnBackup').onclick = function () {
-    var o = { app: 'freespot', v: 1 }; MINE.forEach(function (k) { o[k] = store(k); }); o.fs_tpl = tpl.mine; o.fs_sets = tpl.sets; // 내가 만든 찾기 단추와 템플릿도
+    var o = { app: 'freespot', v: 1 }; MINE.forEach(function (k) { o[k] = store(k); }); o.fs_tpl = tpl.mine; o.fs_sets = tpl.sets; o.fs_reports = st.reports; // 내가 만든 찾기 단추와 템플릿, 현장 기록도
     if (window.FSApp) return window.FSApp.save('쉼표지도_내기록.json', JSON.stringify(o, null, 1));
     var a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([JSON.stringify(o, null, 1)], { type: 'application/json' }));
     a.download = '쉼표지도_내기록.json'; a.click(); setTimeout(function () { URL.revokeObjectURL(a.href); }, 5000);
@@ -1256,6 +1266,7 @@
       });
       if (Array.isArray(o.fs_tpl)) { o.fs_tpl.forEach(function (x) { if (typeof x === 'string' && x.length <= 60 && tpl.mine.indexOf(x) < 0 && tpl.mine.length < 12) tpl.mine.push(x); }); saveTpl(); }
       if (Array.isArray(o.fs_sets)) { o.fs_sets.forEach(function (x) { x = T6.cleanSet(x, SET_MODES); if (x) tpl.sets = T6.putSet(tpl.sets, x) || tpl.sets; }); saveTpl(); }
+      FS.mergeReports(st.reports, o.fs_reports); keep('fs_reports', JSON.stringify(st.reports)); updateReportCount();
       favs = store('fs_favs'); renderFavs(); toast('기록을 되돌렸어요');
     }).catch(function () { toast('쉼표지도 백업 파일이 아닙니다'); });
   };
