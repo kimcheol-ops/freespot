@@ -49,6 +49,10 @@
     '공휴일운영시작시각', '공휴일운영종료시각', '요금정보', '주차기본요금', '관리기관명', '전화번호', '위도', '경도', '데이터기준일자'];
   // v0.6.2 시·도, 시·군, 국립공원이 공개한 화장실(앱에 들어 있음). 칸 순서는 tools/make_data.py WC 와 같아야 함
   var WC_COLS = ['화장실명', '구분', '소재지도로명주소', '관리기관명', '개방시간', '장애인용대변기수', '기저귀교환대유무', '화장실입구CCTV설치유무', '위도', '경도', '데이터기준일자'];
+  // tools/make_data.py 의 camp·shelter 와 같은 순서(v0.9)
+  var CAMP_COLS = ['야영장명', '구분', '소재지도로명주소', '전화번호', '겨울운영', '시설', '사업주체', '위도', '경도', '데이터기준일자'];
+  var SH_COLS = ['쉼터명', '쉼터종류', '소재지도로명주소', '개방시간', '관리기관명', '위도', '경도', '데이터기준일자'];
+  var krCamp = krCells('camp', CAMP_COLS), krShelter = krCells('shelter', SH_COLS);
   var krParking = krCells('parking', PK_COLS), krToilet = krCells('toilet', WC_COLS), krCctv = krCells('cctv', ['위도', '경도', '카메라대수'], 10);
   /** 앱에 든 자료 받기. 처음 연 날은 sw.js 가 아직 저장하지 못하므로 여기서 같은 저장소('kr')에 넣음 */
   function getData(url, opt) {
@@ -76,7 +80,9 @@
       return Promise.all(jobs).then(function (xs) { return [].concat.apply([], xs).filter(function (it) { return FS.haversine(p, it) <= R; }); });
     });
   }; }
-  function krInBox(p, R) { return Promise.all([krStored(p, R), krParking(p, R), krToilet(p, R), krCctv(p, Math.min(R, 5000))]).then(function (r) { return r[0].concat(r[1], r[2], r[3]); }); }
+  function krInBox(p, R) { return Promise.all([krStored(p, R), krParking(p, R), krToilet(p, R), krCctv(p, Math.min(R, 5000)),
+    krCamp(p, st.flags && st.flags.camp ? Math.max(R, 20000) : R), krShelter(p, st.flags && st.flags.shelter ? Math.max(R, 5000) : R)]).then(function (r) { // 야영장·쉼터만 볼 때는 더 멀리까지
+    return r[0].concat(r[1], r[2], r[3], r[4], r[5].filter(function (it) { return FS.shelterNow(it.extra.season, nowAt(p)); })); }); } // 철이 아닌 쉼터는 뺌
   function krStored(p, R) {
     var dLat = R / 111000, dLon = R / (111000 * Math.cos(p.lat * Math.PI / 180));
     return dbp.then(function (d) { if (!d) return []; return new Promise(function (res) {
@@ -143,20 +149,29 @@
       return '<button class="chip" data-mode="' + k + '" aria-pressed="' + (st.mode === k) + '">' + FS.MODES[k].ko + '</button>'; }).join('');
     $('#cats').innerHTML = Object.keys(FS.CATS).filter(function (c) { return c !== 'cctv'; }).map(function (c) {
       return '<button class="chip cat" style="--c:' + FS.CATS[c].color + '" data-cat="' + c + '" aria-pressed="' + (st.cats.indexOf(c) >= 0) + '">' + FS.CATS[c].ko + '</button>'; }).join('') +
-      FLAGS.map(function (f) { return '<button class="chip flag" data-flag="' + f[0] + '" aria-pressed="' + !!st.flags[f[0]] + '">' + f[1] + '</button>'; }).join('');
+      FLAGS.map(function (f) { return '<button class="chip flag" data-flag="' + f[0] + '" aria-pressed="' + !!st.flags[f[0]] + '">' + f[1] + '</button>'; }).join('') +
+      Object.keys(KINDS).map(function (k) { var t = KINDS[k](); return t ? '<button class="chip flag" data-kind="' + k + '" aria-pressed="' + !!st.flags[k] + '">' + t + '</button>' : ''; }).join('');
     $('#cats').hidden = $('#btnSort').hidden = st.mode === 'cctv';
     var tab = st.mode === 'cctv' ? 'cctv' : st.mode === 'basic' && st.cats.length === 1 ? st.cats[0] : '';
     document.querySelectorAll('#tabbar [data-tab]').forEach(function (b) { b.setAttribute('aria-pressed', b.dataset.tab === tab); });
   }
   // v0.3 빠른 거르기
   var FLAGS = [['openNow', '지금 열림'], ['open24', '24시간'], ['wheelchair', '휠체어'], ['freeOnly', '무료 확실']];
+  var KINDS = { camp: function () { return '⛺ 야영장·휴양림'; }, shelter: function () { var s = FS.shelterNow('both', new Date()); return s && (s === '한파쉼터' ? '🧣 ' : '🧊 ') + s; } };
   st.flags = {}; st.sort = 'score';
+  $('#cats').addEventListener('click', function (e) { // 야영장·쉼터만 보기: 찾는 범위가 달라 다시 찾음
+    var b = e.target.closest('[data-kind]'); if (!b) return;
+    var k = b.dataset.kind, on = !st.flags[k]; st.flags.camp = st.flags.shelter = false; st.flags[k] = on;
+    if (on) { st.mode = 'basic'; st.cats = ['lodging']; }
+    renderChips(); if (st.pos) search(st.pos);
+  });
   $('#cats').addEventListener('click', function (e) {
     var b = e.target.closest('[data-flag]'); if (!b) return;
     st.flags[b.dataset.flag] = !st.flags[b.dataset.flag]; renderChips(); render();
   });
   function passFlags(e) {
     var it = e.it, f = st.flags;
+    if (f.camp && !FS.isCamp(it) || f.shelter && !it.extra.season) return false;
     if (f.openNow && FS.isOpenAt(it.hours, nowAt(st.pos)) === false) return false;
     if (f.open24 && !FS.is24h(it.hours)) return false;
     if (f.wheelchair && it.wheelchair !== 'yes') return false;
@@ -166,16 +181,17 @@
   $('#modes').addEventListener('click', function (e) {
     if (e.target.closest('[data-today]')) return openToday();
     var b = e.target.closest('[data-mode]'); if (!b) return;
+    var kindOn = st.flags.camp || st.flags.shelter; st.flags.camp = st.flags.shelter = false;
     st.mode = b.dataset.mode; st.cats = MODE_CATS[st.mode].slice(); renderChips();
-    var missing = st.cats.some(function (c) { return !st.lastQuery || st.lastQuery.cats.indexOf(c) < 0; });
+    var missing = kindOn || st.cats.some(function (c) { return !st.lastQuery || st.lastQuery.cats.indexOf(c) < 0; });
     if (missing && st.pos) search(st.pos); else render();
   });
   $('#cats').addEventListener('click', function (e) {
     var b = e.target.closest('[data-cat]'); if (!b) return;
-    var c = b.dataset.cat, i = st.cats.indexOf(c);
+    var c = b.dataset.cat, i = st.cats.indexOf(c), kindOn = st.flags.camp || st.flags.shelter; st.flags.camp = st.flags.shelter = false; // 분류를 바꾸면 「야영장만·쉼터만」은 풀림
     if (i >= 0) st.cats.splice(i, 1); else st.cats.push(c);
     renderChips();
-    if (i < 0 && st.pos && (!st.lastQuery || st.lastQuery.cats.indexOf(c) < 0)) search(st.pos); else render();
+    if (st.pos && (kindOn && st.cats.length || i < 0 && (!st.lastQuery || st.lastQuery.cats.indexOf(c) < 0))) search(st.pos); else render();
   });
 
   // ── 자료 가져오기 ──
@@ -256,7 +272,7 @@
   }
   function useful(items, p) {
     if (st.mode === 'cctv') return items.filter(function (it) { return it.cat === 'cctv'; }).length;
-    return FS.rank(items, p, st.mode, { now: nowAt(p), cats: st.cats, strictFree: $('#optStrict').checked }).list.length;
+    return FS.rank(items, p, st.mode, { now: nowAt(p), cats: st.cats, strictFree: $('#optStrict').checked }).list.filter(function (e) { return !st.flags.camp && !st.flags.shelter || passFlags(e); }).length;
   }
 
   // 새 검색이 오면 앞 검색 결과는 버림(v0.3: 예전엔 「찾는 중」이면 다른 단추가 안 먹었음)
@@ -280,7 +296,7 @@
     function step(radius) {
       var krJob = krInBox(p, radius);
       // CCTV 만 볼 때 앱 안에 자료가 있으면 지도 서버를 기다리지 않음
-      var areaJob = st.mode === 'cctv' ? krJob.then(function (k) { return k.some(function (it) { return it.cat === 'cctv'; }) ? { els: [], stored: true } : FS.inKorea(p) ? { els: [], stored: true, refresh: true } : loadArea(p, radius, cats); }) : loadArea(p, radius, cats);
+      var areaJob = st.mode === 'cctv' ? krJob.then(function (k) { return k.some(function (it) { return it.cat === 'cctv'; }) ? { els: [], stored: true } : FS.inKorea(p) ? { els: [], stored: true, refresh: true } : loadArea(p, radius, cats); }) : st.flags.shelter ? krJob.then(function () { return { els: [], stored: true }; }) : loadArea(p, radius, cats); // 쉼터는 앱에 든 공공자료에만 있음
       var areaDone = false;
       areaJob = areaJob.then(function (a) { areaDone = true; return a; }, function (e) { areaDone = true; return krJob.then(function (k) { if (my === st.seq && useful(build([], k), p)) return { els: [], stored: true, failed: true }; throw e; }); });
       krJob.then(function (k) { return wait(shown ? 0 : 1200).then(function () { if (!areaDone) early(k, radius); }); }).catch(function (e) { console.error(e); });
@@ -288,7 +304,7 @@
         if (my !== st.seq) throw 'stale';
         var all = build(res[0].els, res[1]);
         var nextR = FS.nextRadius(radius, useful(all, p), FS.PARAMS);
-        if (nextR && expansions < 2 && !res[0].offline && !res[0].failed && !(st.mode === 'cctv' && nextR > 5000)) { expansions++; $('#summary').textContent = '조금 더 넓게 찾는 중… (' + FS.fmtDist(nextR) + ')'; return step(nextR); }
+        if (nextR && expansions < 2 && !res[0].offline && !res[0].failed && !st.flags.shelter && !(st.mode === 'cctv' && nextR > 5000)) { expansions++; $('#summary').textContent = '조금 더 넓게 찾는 중… (' + FS.fmtDist(nextR) + ')'; return step(nextR); }
         return { all: all, radius: radius, src: res[0], kr: res[1] };
       });
     }
@@ -361,6 +377,7 @@
     }).join('');
     var rule = st.mode === 'rest' ? '<li class="rule">차 안에서 쉬기만 하세요. 공영주차장에서 텐트·취사·불 피우기는 과태료 30만~50만 원입니다. <button type="button" data-rule="1">차박 안전 보기</button></li>' : '';
     $('#list').innerHTML = rule + (html || '<li><div class="li-main"><div class="li-name">' + (st.more ? '가까운 자료에는 없어서 더 받는 중입니다' : '조건에 맞는 곳이 없습니다') + '</div><div class="li-why">' +
+      (st.flags.shelter ? '쉼터 자료를 공개한 곳만 나옵니다. 여기에 없으면 가까운 주민센터·도서관·은행도 쉼터인 경우가 많으니 전화로 물어보세요. ' : '') +
       (Object.keys(st.flags).some(function (k) { return st.flags[k]; }) ? '위쪽 거르기(지금 열림·24시간 등)를 끄거나 ' : '') + '분류를 더 고르거나 지도를 옮겨 다시 찾아 보세요.</div></div></li>');
     if (st.lastQuery) $('#speed').textContent = { kr: '공공데이터', bundle: '지역 묶음', cache: '저장본', offline: '오프라인', live: '실시간' }[st.lastQuery.from] + ' · ' + (st.lastQuery.ms < 1000 ? st.lastQuery.ms + 'ms' : (st.lastQuery.ms / 1000).toFixed(1) + '초');
     $('#list').onclick = function (ev) { if (ev.target.closest('[data-rule]')) return openToday('safe'); var li = ev.target.closest('li[data-i]'); if (li) showDetail(rows[+li.dataset.i]); };
@@ -416,6 +433,9 @@
     if (it.capacity) kv.splice(5, 0, ['규모', it.capacity + '면']);
     if (it.extra.addr) kv.push(['주소', it.extra.addr]);
     if (it.extra.operator) kv.push(['관리', it.extra.operator]);
+    if (it.extra.season) kv.push(['쉼터', { cold: '한파쉼터', hot: '무더위쉼터', both: '한파·무더위 쉼터' }[it.extra.season] + ' · 업무 시간에만 여는 곳이 많으니 밤과 휴일에는 확인하고 가세요']);
+    if (it.extra.amen) kv.push(['시설', it.extra.amen]);
+    if (it.extra.camp) kv.push(['겨울', { Y: '운영', N: '쉬는 곳' }[it.extra.winter] || '모름'], ['확인', '빈자리·요금·겨울 운영은 바뀔 수 있으니 가기 전에 확인하세요' + (it.updated ? '(시설 자료 ' + it.updated.slice(0, 7) + ')' : '')]);
     if (it.extra.phone) kv.push(['전화', '<a href="tel:' + esc(it.extra.phone) + '">' + esc(it.extra.phone) + '</a>']);
     var flags = []; ['diaper:기저귀 교환대', 'shower:샤워', 'water:식수', 'power:전기', 'toilets:화장실', 'unisex:남녀공용'].forEach(function (x) { var p = x.split(':'); if (it.extra[p[0]]) flags.push(p[1]); });
     if (flags.length) kv.push(['편의', flags.join(', ')]);
@@ -699,7 +719,7 @@
     recent = [text].concat(recent.filter(function (x) { return x !== text; })).slice(0, 6); keep('fs_recent', JSON.stringify(recent)); countUse(text);
     if (q.mode || q.cats.length) st.mode = q.mode || 'basic'; // 앞서 고른 「차박」 등이 남아 엉뚱한 결과가 나오지 않게
     st.cats = q.cats.length ? (st.mode === 'rest' ? MODE_CATS.rest.slice() : q.cats.slice()) : MODE_CATS[st.mode].slice();
-    st.flags = { openNow: !!q.flags.openNow, open24: !!q.flags.open24, wheelchair: !!q.flags.wheelchair };
+    st.flags = { openNow: !!q.flags.openNow, open24: !!q.flags.open24, wheelchair: !!q.flags.wheelchair, camp: !!q.flags.camp, shelter: !!q.flags.shelter };
     renderChips();
     goFind(q.here ? '' : q.place, q.cats, at);
   }
@@ -748,7 +768,7 @@
 
   // ── v0.6.6 자주 찾기 모음 ── 쓴 횟수와 내가 만든 것은 이 휴대폰에만 저장
   var TPL = [['🚨', '급한 화장실', '근처 급해요 화장실'], ['🅿️', '무료 주차', '근처 무료 주차장'], ['🚻', '열린 화장실', '근처 지금 열린 화장실'], ['📷', 'CCTV', '근처 CCTV'], ['🌙', '밤길 안심', '밤길 안심 화장실 주차장'], ['🚐', '차박·쉼', '근처 차박'],
-    ['🏪', '24시간 편의점', '근처 24시간 편의점'], ['🍚', '밥·카페', '근처 음식'], ['🛒', '대형마트', '근처 대형마트'], ['💧', '식수', '근처 식수'], ['🚿', '씻을 곳', '근처 샤워장'], ['⛺', '캠핑장·숙소', '근처 캠핑장'],
+    ['🏪', '24시간 편의점', '근처 24시간 편의점'], ['🍚', '밥·카페', '근처 음식'], ['🛒', '대형마트', '근처 대형마트'], ['💧', '식수', '근처 식수'], ['🚿', '씻을 곳', '근처 샤워장'], ['⛺', '야영장·휴양림', '근처 캠핑장'], ['🏠', '한파·무더위쉼터', '근처 한파쉼터'],
     ['🌄', '풍경·쉴 곳', '근처 풍경'], ['♿', '휠체어 화장실', '근처 휠체어 화장실'], ['🚗', '내 차', '내 차']];
   var tpl = { n: {}, mine: [], sets: [] }, quickAt = 'me', draft = null;
   var SET_MODES = Object.keys(MODE_CATS);

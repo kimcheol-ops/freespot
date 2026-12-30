@@ -316,6 +316,19 @@
     if (e === '24:00') e = '24:00';
     return daySpec + ' ' + s + '-' + e;
   }
+  /** 그날 문을 여는 쉼터 이름. season: cold(한파) · hot(무더위) · both. 운영 기간(한파 11/15~3/15, 무더위 5/15~9/30)이 아니면 빈칸 — v0.9 */
+  function shelterNow(season, when) {
+    var md = (when.getMonth() + 1) * 100 + when.getDate();
+    if ((md >= 1115 || md <= 315) && season !== 'hot') return '한파쉼터';
+    if (md >= 515 && md <= 930 && season !== 'cold') return '무더위쉼터';
+    return '';
+  }
+  /** 여는 시간이 안 적힌 은행·주민센터 쉼터는 밤과 주말에 닫혀 있기 쉬움 */
+  function shelterMaybeShut(it, when) {
+    if (!it.extra.season || it.hours || /스마트|정류|공원|정자/.test(it.name)) return false;
+    var h = when.getHours(), d = when.getDay(); return d === 0 || d === 6 || h < 9 || h >= 18;
+  }
+  function isCamp(it) { return it.cat === 'lodging' && (!!it.extra.camp || /^(camp_site|caravan_site)$|야영|캠핑|카라반|글램핑|휴양림/.test(it.sub)); }
   /** 데이터 종류를 머리글로 알아냄 */
   function detectKrKind(headers) {
     var h = headers.join('|');
@@ -373,6 +386,17 @@
       return makeItem({ id: 'kr:cctv/' + idx + ':' + lat.toFixed(5) + lon.toFixed(5), src: 'kr_public', cat: 'cctv', sub: pick(row, ['설치목적구분']),
         name: pick(row, ['설치목적구분']) + ' CCTV', lat: lat, lon: lon, fee: 'na', access: 'public', owner: 'gov',
         extra: { cams: +pick(row, ['카메라대수']) || 1, addr: addr, operator: agency }, updated: upd });
+    }
+    if (kind === 'camp') { // 전국 야영장·휴양림(tools/make_data.py camp)
+      var own3 = pick(row, ['사업주체']), nat = own3 === '국립자연휴양림';
+      return makeItem({ id: 'kr:camp/' + idx + ':' + lat.toFixed(5) + lon.toFixed(5), src: 'kr_public', cat: 'lodging', sub: pick(row, ['구분']) || '야영장', name: pick(row, ['야영장명']),
+        lat: lat, lon: lon, fee: nat ? 'paid' : 'unknown', feeText: nat ? '숲나들e 에서 예약' : '', access: 'public', owner: own3 === '민간' ? 'private' : 'public',
+        extra: { addr: addr, phone: pick(row, ['전화번호']), camp: true, winter: pick(row, ['겨울운영']), amen: pick(row, ['시설']) }, updated: upd });
+    }
+    if (kind === 'shelter') { // 누구나 쓰는 한파·무더위 쉼터(tools/make_data.py shelter)
+      return makeItem({ id: 'kr:shelter/' + idx + ':' + lat.toFixed(5) + lon.toFixed(5), src: 'kr_public', cat: 'lodging', sub: '쉼터', name: pick(row, ['쉼터명']),
+        lat: lat, lon: lon, fee: 'free', access: 'public', owner: ownerFromName(pick(row, ['쉼터명']), 'building'), hours: pick(row, ['개방시간']),
+        extra: { addr: addr, operator: agency, season: pick(row, ['쉼터종류']) }, updated: upd });
     }
     if (kind === 'lodging') {
       var n2 = pick(row, ['야영장명', '캠핑장명', '휴양림명', '쉼터명', '시설명', '명칭']);
@@ -524,6 +548,11 @@
     else if (it.fee === 'unknown' && it.cat !== 'cctv') s -= P.unknownFeePenalty * (mode.freeOnly ? 2 : 1);
     if (open === true) { s += W.open; why.push(is24h(it.hours) ? '24시간' : '지금 열림'); }
     else if (open === false) { s -= P.closedPenalty; why.push('지금 닫힘'); }
+    if (it.extra.season) {
+      why.push(shelterNow(it.extra.season, ctx.now || new Date()) || '쉼터'); if (!ctx.cats || ctx.cats.length > 1) s -= 0.35; // 여러 가지를 함께 볼 때 은행·주민센터가 앞을 다 채우지 않게
+      if (shelterMaybeShut(it, ctx.now || new Date())) { s -= P.closedPenalty; why.push('지금 닫혔을 수 있음'); if (mode.mustOpen) drop = '지금 닫힘'; }
+    }
+    if (it.extra.winter === 'N' && [11, 0, 1].indexOf((ctx.now || new Date()).getMonth()) >= 0) { s -= P.closedPenalty; why.push('겨울에는 쉬는 곳'); if (mode.mustOpen) drop = '지금 닫힘'; }
     var conf = confidence(it, (ctx.now || new Date()).getTime());
     s += W.conf * conf;
     if (it.owner === 'gov' || it.owner === 'public') { s += W.pub; why.push(OWNER_KO[it.owner]); }
@@ -690,7 +719,8 @@
     { re: /무료|공짜|공영|free/gi, mode: 'free' },
     { re: /화장실|변소|toilets?|restroom|wc/gi, cat: 'toilet' },
     { re: /주차장?|파킹|parking/gi, cat: 'parking' },
-    { re: /캠핑장?|야영장?|오토캠핑|휴양림|글램핑/g, cat: 'lodging', sub: 'camp' },
+    { re: /오토캠핑장?|글램핑장?|캠핑장?|야영장?|(자연)?휴양림/g, cat: 'lodging', flag: 'camp' },
+    { re: /(한파|무더위|폭염|추위|더위) ?쉼터|몸 ?녹일 ?곳|더위 ?피할 ?곳|추위 ?피할 ?곳/g, cat: 'lodging', flag: 'shelter' },
     { re: /숙소|숙박|게스트하우스|호텔|모텔|민박|펜션|대피소|쉼터|산장|hostel|hotel/gi, cat: 'lodging' },
     { re: /편의점|cu|gs25|세븐일레븐|이마트24/gi, cat: 'convenience' },
     { re: /대형마트|마트|슈퍼|하나로|supermarket/gi, cat: 'mart' },
@@ -758,7 +788,7 @@
     dedupe: dedupe, confidence: confidence, buildIndex: buildIndex, nearby: nearby, safety: safety,
     evaluate: evaluate, rank: rank, restCombos: restCombos, shouldRequery: shouldRequery, nextRadius: nextRadius, radiusForSpeed: radiusForSpeed, markFeeDoubt: markFeeDoubt,
     OVERPASS_ENDPOINTS: OVERPASS_ENDPOINTS, buildOverpassQuery: buildOverpassQuery, fetchWithFallback: fetchWithFallback,
-    version: '0.8.5', cityOf: cityOf, isNight: isNight, sunTimes: sunTimes, mapLink: mapLink, meText: meText, smsHref: smsHref
+    version: '0.9.0', cityOf: cityOf, isNight: isNight, sunTimes: sunTimes, shelterNow: shelterNow, shelterMaybeShut: shelterMaybeShut, isCamp: isCamp, mapLink: mapLink, meText: meText, smsHref: smsHref
   };
   root.FS = api;
   if (typeof module !== 'undefined') module.exports = api;
