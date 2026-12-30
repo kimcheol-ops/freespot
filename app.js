@@ -557,7 +557,7 @@
     if (me) {
       var pos = me.lat.toFixed(5) + ', ' + me.lon.toFixed(5);
       h += '<p id="meAddr" class="meaddr">주소를 찾는 중…</p><p class="small">좌표 ' + pos + ' · 오차 약 ' + FS.fmtDist(meInfo.acc) + ' · ' + FS.agoText(Date.now() - meInfo.t) + ' 잼</p>' +
-        '<div class="go2 mebtn"><button data-m="share">🔗 내 위치 보내기</button><button data-m="park">🚗 여기에 차 세웠어요</button></div>' +
+        '<div class="go2 mebtn"><button data-m="share">📤 카톡·문자로 보내기</button><button data-m="park">🚗 여기에 차 세웠어요</button></div>' +
         (FS.inKorea(me) ? '<p class="small">급할 때 <a href="tel:119">119</a>에 전화해 위 주소나 좌표를 읽어 주세요. 주소는 가까운 곳으로 어림한 것이라 조금 다를 수 있어요.</p>' : '');
     } else h += '<p>아직 내 위치를 몰라요. 위쪽 ◎ 단추를 눌러 주세요.</p>';
     if (car) h += '<h4>🚗 내 차</h4><p>' + (me ? '여기서 <b>' + FS.fmtDist(FS.haversine(me, car)) + '</b> · ' + FS.travelText(FS.haversine(me, car)) + ' · ' : '') + FS.agoText(Date.now() - car.t) + ' 세움</p>' +
@@ -575,16 +575,99 @@
       saveCar({ lat: me.lat, lon: me.lon, acc: meInfo.acc, t: Date.now(), memo: '' }); openMe(); toast('차 자리를 기억했어요');
     } else if (m === 'gone') { saveCar(null); openMe(); toast('차 자리를 지웠어요'); }
     else if (m === 'see') { $('#meCard').close(); seeCar(); }
-    else if (m === 'share') {
-      var t = '저 지금 여기 있어요. ' + (addr && FS.haversine(addr.p, me) < 30 ? addr.text + ' ' : '') + 'https://www.google.com/maps?q=' + me.lat.toFixed(5) + ',' + me.lon.toFixed(5);
-      if (navigator.share) navigator.share({ text: t }).catch(function () { });
-      else if (navigator.clipboard) navigator.clipboard.writeText(t).then(function () { toast('글을 복사했어요. 메시지에 붙여 보내세요', 4000); }, function () { prompt('복사해 쓰세요', t); });
-      else prompt('복사해 쓰세요', t);
-    }
+    else if (m === 'share') { $('#meCard').close(); openSend(); }
   });
   function seeCar() { track = false; goTo(car, 17); updateMe(); }
   $('#btnMeCard').onclick = function () { $('#menu').close(); openMe(); };
   drawCar();
+
+  // ── v0.8.5 내 위치·사진 보내기 ── 보내는 것은 언제나 사람이 카톡·문자 앱에서 누름. 이 앱은 글과 사진을 채워 주기만 하고 어디에도 올리지 않음
+  var SAYS = ['저 지금 여기 있어요', '여기로 와 주세요', '잘 도착했어요', '도와주세요'], IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (/Mac/.test(navigator.platform || '') && navigator.maxTouchPoints > 1);
+  var snd = { say: SAYS[0], loc: true, img: null, url: '', file: null, n: 0, busy: false };
+  function sendAddr() { return me && addr && FS.haversine(addr.p, me) < 30 ? addr.text : ''; }
+  function sendText() { var on = snd.loc && me; return FS.meText({ say: snd.say, p: on ? me : null, addr: sendAddr(), acc: on ? meInfo.acc : 0, clock: on ? clock(W5.localNow(me, airports, new Date(meInfo.t))) : '' }); }
+  function openSend() { drawSend(); if (!$('#sendDlg').open) $('#sendDlg').showModal(); if (!me || Date.now() - meInfo.t > 60000) sendLocate(); else sendRefresh(); }
+  function sendLocate() { // 보내기 직전 위치를 다시 잼. 보고 있던 지도는 움직이지 않음
+    if (!navigator.geolocation) return sendState('이 휴대폰에서는 위치를 알 수 없어요. 한마디와 사진만 보낼 수 있어요.');
+    if (snd.busy) return; snd.busy = true; sendState('지금 위치를 재는 중…');
+    navigator.geolocation.getCurrentPosition(function (g) { snd.busy = false; var t = track; track = false; setMe(g.coords); track = t; updateMe(); sendRefresh(); },
+      function (e) { snd.busy = false; sendRefresh(); if (e && e.code === 1) sendState('위치 권한이 꺼져 있어요. 휴대폰 설정에서 위치를 허용하면 위치도 보낼 수 있어요.'); else if (!me) sendState('위치를 못 찾았어요. 하늘이 보이는 곳에서 다시 재 보세요.'); else sendState('새로 재지 못해 ' + FS.agoText(Date.now() - meInfo.t) + ' 위치를 씁니다.'); }, { enableHighAccuracy: true, timeout: 12000, maximumAge: 0 });
+  }
+  function sendState(t) { if ($('#sendState')) $('#sendState').textContent = t; }
+  function sendRefresh() { // 글과 사진 속 글씨를 지금 위치로 맞춤
+    if (!$('#sendPrev')) return; $('#sendPrev').textContent = sendText() || '(보낼 글이 없어요)';
+    if (me && snd.loc) sendState((meInfo.acc > 100 ? '위치가 대략적이에요. ' : '위치를 쟀어요. ') + '오차 약 ' + FS.fmtDist(meInfo.acc) + ' · ' + FS.agoText(Date.now() - meInfo.t));
+    else if (!snd.loc) sendState('위치는 빼고 보냅니다.');
+    if (me && snd.loc && !sendAddr()) { var at = me; fetchAddr(at).then(function () { if (me && FS.haversine(at, me) < 30 && sendAddr() && $('#sendPrev')) { $('#sendPrev').textContent = sendText(); drawPhoto(); } }, function () { }); }
+    drawPhoto();
+  }
+  function drawSend() {
+    $('#sendBody').innerHTML = '<div class="pick">' + SAYS.map(function (x) { return '<button type="button" class="chip" data-say="' + x + '" aria-pressed="' + (x === snd.say) + '">' + x + '</button>'; }).join('') + '</div>' +
+      '<input type="text" id="sendSay" maxlength="80" aria-label="함께 보낼 한마디" value="' + esc(snd.say) + '">' +
+      '<label class="chk"><input type="checkbox" id="sendLoc"' + (snd.loc ? ' checked' : '') + '> 내 위치도 함께 보내기</label>' +
+      '<p class="small"><span id="sendState"></span> <button type="button" class="chip" data-s="again">위치 다시 재기</button></p>' +
+      '<div class="sendbtns"><label>📷 사진 찍기<input type="file" id="sendCam" accept="image/*" capture="environment" hidden></label><label>🖼️ 앨범에서 고르기<input type="file" id="sendPick" accept="image/*" hidden></label></div><div id="sendPhoto"></div>' +
+      '<b class="small">이렇게 보냅니다</b><div id="sendPrev" class="sendprev"></div>' +
+      '<div class="sendbtns"><button type="button" class="kakao" data-s="kakao">💬 카톡으로</button><button type="button" class="sms" data-s="sms">✉️ 문자로</button><button type="button" class="all" data-s="copy">글만 복사하기</button></div>' +
+      '<p class="small">받을 사람은 다음 화면에서 고릅니다. 직접 누르기 전에는 아무것도 보내지 않아요.' + (window.FSApp && window.FSApp.sendOut ? '' : ' 「카톡으로」를 누르고 앱 목록이 뜨면 카카오톡을 고르세요.') + ' 문자, 특히 사진 문자는 통신 요금제에 따라 요금이 나올 수 있어요.</p>' +
+      '<p class="small">위치를 받은 사람은 내가 있는 곳을 알게 됩니다. 믿을 수 있는 사람에게만 보내세요. 위급할 때는 먼저 <a href="tel:' + (!me || FS.inKorea(me) ? '119">119' : '112">112(현지 긴급번호는 「안심」에서 확인)') + '</a>에 전화하세요.</p>';
+  }
+  // 사진: 긴 쪽 1600px 로 줄여 새로 그림(사진 파일 속 숨은 위치 정보도 지워짐). 위치를 켰으면 아래에 주소·시각을 적음
+  function wrapText(g, t, w) { var out = [], line = ''; t.split(' ').forEach(function (x) { if (line && g.measureText(line + ' ' + x).width > w) { out.push(line); line = x; } else line = line ? line + ' ' + x : x; }); if (line) out.push(line); return out; }
+  function drawPhoto() {
+    var n = ++snd.n, box = $('#sendPhoto'), im = snd.img; snd.file = null; if (!box) return; if (!im) { box.innerHTML = ''; return; }
+    var k = Math.min(1, 1600 / Math.max(im.naturalWidth, im.naturalHeight)), c = document.createElement('canvas'), g = c.getContext('2d');
+    c.width = Math.max(1, Math.round(im.naturalWidth * k)); c.height = Math.max(1, Math.round(im.naturalHeight * k)); g.drawImage(im, 0, 0, c.width, c.height);
+    if (snd.loc && me) {
+      var f = Math.max(14, Math.round(Math.min(c.width, c.height) * .032)), d = W5.localNow(me, airports, new Date(meInfo.t)); g.font = '600 ' + f + 'px sans-serif';
+      var ls = wrapText(g, '📍 ' + (sendAddr() ? sendAddr() + ' 근처' : '내 위치'), c.width - f * 2).concat(wrapText(g, me.lat.toFixed(5) + ', ' + me.lon.toFixed(5) + ' · ' + d.getFullYear() + '.' + (d.getMonth() + 1) + '.' + d.getDate() + ' ' + clock(d), c.width - f * 2)), h = f * (1.4 * ls.length + 1);
+      g.fillStyle = 'rgba(0,0,0,.6)'; g.fillRect(0, c.height - h, c.width, h); g.fillStyle = '#fff'; g.textBaseline = 'top';
+      ls.forEach(function (x, i) { g.fillText(x, f, c.height - h + f * (.6 + 1.4 * i)); });
+    }
+    c.toBlob(function (b) {
+      if (n !== snd.n || !b || !$('#sendPhoto')) return; if (snd.url) URL.revokeObjectURL(snd.url);
+      snd.file = new File([b], '쉼표지도_사진.jpg', { type: 'image/jpeg' }); snd.url = URL.createObjectURL(b);
+      $('#sendPhoto').innerHTML = '<img alt="보낼 사진" src="' + snd.url + '"><button type="button" class="chip" data-s="drop">사진 빼기</button> <span class="small">' + Math.round(b.size / 1024) + 'KB</span>';
+    }, 'image/jpeg', .85);
+  }
+  function takePhoto(f) {
+    if (!f) return; var u = URL.createObjectURL(f), im = new Image(); $('#sendPhoto').innerHTML = '<p class="small">사진을 준비하는 중…</p>';
+    im.onload = function () { URL.revokeObjectURL(u); snd.img = im; drawPhoto(); };
+    im.onerror = function () { URL.revokeObjectURL(u); drawPhoto(); toast('이 사진은 열 수 없어요. 다른 사진을 골라 주세요'); }; im.src = u;
+  }
+  function copyText(t, msg) { return navigator.clipboard ? navigator.clipboard.writeText(t).then(function () { if (msg) toast(msg, 4500); }, function () { if (msg) prompt('복사해 쓰세요', t); }) : (msg && prompt('복사해 쓰세요', t), Promise.resolve()); }
+  function sendOut(kind) {
+    var t = sendText(), f = snd.file, A = window.FSApp;
+    if (snd.img && !f) return toast('사진을 준비하는 중이에요. 잠시 뒤 다시 눌러 주세요');
+    if (!t && !f) return toast('보낼 글이나 사진을 넣어 주세요');
+    if (A && A.sendOut) {
+      if (!f) return A.sendOut(kind, t, ''); var rd = new FileReader(); rd.onload = function () { A.sendOut(kind, t, String(rd.result).split(',')[1]); }; return rd.readAsDataURL(f);
+    }
+    if (A) { if (f) return toast('사진을 보내려면 새 설치 파일이 필요해요. 설정 화면(⋯)에서 받아 주세요', 5000); return A.share(t); }
+    if (f) {
+      if (navigator.canShare && navigator.canShare({ files: [f] })) { copyText(t); toast('글도 복사해 두었어요. 사진만 가면 대화창에 붙여 넣으세요', 5000); return navigator.share({ files: [f], text: t }).catch(function (e) { if (e.name !== 'AbortError') toast('사진을 보내지 못했어요. 다시 눌러 주세요'); }); }
+      var a = document.createElement('a'); a.href = snd.url; a.download = f.name; a.click(); return copyText(t, '여기서는 바로 보낼 수 없어 사진을 저장하고 글을 복사했어요');
+    }
+    if (kind === 'sms' && (IOS || /Android/.test(navigator.userAgent))) { location.href = FS.smsHref(t, IOS); return; }
+    if (navigator.share) return navigator.share({ text: t }).catch(function () { });
+    copyText(t, '글을 복사했어요. 카톡이나 문자에 붙여 보내세요');
+  }
+  $('#sendBody').addEventListener('click', function (ev) {
+    var b = ev.target.closest('button'); if (!b) return; var d = b.dataset;
+    if (d.say) { snd.say = d.say; $('#sendSay').value = d.say; document.querySelectorAll('#sendBody [data-say]').forEach(function (x) { x.setAttribute('aria-pressed', x === b); }); $('#sendPrev').textContent = sendText(); }
+    else if (d.s === 'again') sendLocate();
+    else if (d.s === 'drop') { snd.img = null; drawPhoto(); }
+    else if (d.s === 'copy') copyText(sendText(), '글을 복사했어요. 붙여 넣어 보내세요');
+    else if (d.s) sendOut(d.s);
+  });
+  $('#sendBody').addEventListener('input', function (ev) { if (ev.target.id === 'sendSay') { snd.say = ev.target.value; document.querySelectorAll('#sendBody [data-say]').forEach(function (x) { x.setAttribute('aria-pressed', x.dataset.say === snd.say); }); $('#sendPrev').textContent = sendText() || '(보낼 글이 없어요)'; } });
+  $('#sendBody').addEventListener('change', function (ev) {
+    var t = ev.target; if (t.id === 'sendLoc') { snd.loc = t.checked; if (snd.loc && !me) sendLocate(); sendRefresh(); }
+    else if (t.type === 'file') { takePhoto(t.files[0]); t.value = ''; }
+  });
+  $('#sendDlg').addEventListener('close', function () { snd.img = snd.file = null; snd.say = SAYS[0]; snd.loc = true; if (snd.url) URL.revokeObjectURL(snd.url); snd.url = ''; }); // 사진은 남기지 않음
+  $('#btnSend').onclick = openSend; $('#btnSend2').onclick = function () { $('#menu').close(); openSend(); };
+
   $('#btnHere').onclick = function () { st.follow = track = false; updateMe(); search(centerPos()); };
 
   // ── 장소 검색(Nominatim, 무료·초당 1회) ──

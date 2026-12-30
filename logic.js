@@ -61,6 +61,16 @@
     return 2 * R * Math.asin(Math.min(1, Math.sqrt(s)));
   }
   function fmtDist(m) { return m < 1000 ? Math.round(m) + 'm' : (m / 1000).toFixed(m < 10000 ? 1 : 0) + 'km'; }
+  /** 지도에서 바로 열리는 주소: 한국은 카카오맵, 해외는 구글 지도 — v0.8.5 */
+  function mapLink(p) { var c = p.lat.toFixed(5) + ',' + p.lon.toFixed(5); return inKorea(p) ? 'https://map.kakao.com/link/map/' + c : 'https://www.google.com/maps?q=' + c; }
+  /** 위치 보내는 글. o: { say, p, addr, acc, clock }. p 가 없으면 한마디만 */
+  function meText(o) {
+    var a = [String(o.say || '').trim() || (o.p ? '저 지금 여기 있어요' : '')];
+    if (o.p) { if (o.addr) a.push('📍 ' + o.addr + ' 근처'); a.push((o.acc > 100 ? '대략적인 위치 · ' : '') + '오차 약 ' + fmtDist(o.acc || 0) + ' · ' + o.clock + ' 기준'); a.push(mapLink(o.p)); }
+    return a.filter(Boolean).join('\n');
+  }
+  /** 문자 앱에 글을 채워 여는 주소. 아이폰만 형식이 다름. 보내기는 사람이 누름 */
+  function smsHref(text, ios) { return 'sms:' + (ios ? '&' : '?') + 'body=' + encodeURIComponent(text); }
   /** 받아 둔 해외 도시 이름이면 그 중심(지명 서버를 안 거침). 「도쿄」처럼 앞부분만 적어 여럿이면 null */
   var CITY_ALIAS = { '제주': '제주시', '제주도': '제주시', '해운대': '부산해운대', '경포대': '강릉경포', '성산일출봉': '제주성산', '만리포': '태안만리포', '전주': '전주한옥마을', '증도': '신안증도', '대천': '보령대천', '대천해수욕장': '보령대천', '홍대입구': '홍대', '차이나타운': '인천차이나타운', '울릉': '울릉도',
     '괌': '괌투몬', '사이판': '사이판가라판', '하와이': '호놀룰루', '와이키키': '호놀룰루', '카파도키아': '괴레메', 'LA': '로스앤젤레스', '엘에이': '로스앤젤레스', '베니스': '베네치아', '비엔나': '빈', '푸켓': '푸껫파통', '푸껫': '푸껫파통',
@@ -748,7 +758,7 @@
     dedupe: dedupe, confidence: confidence, buildIndex: buildIndex, nearby: nearby, safety: safety,
     evaluate: evaluate, rank: rank, restCombos: restCombos, shouldRequery: shouldRequery, nextRadius: nextRadius, radiusForSpeed: radiusForSpeed, markFeeDoubt: markFeeDoubt,
     OVERPASS_ENDPOINTS: OVERPASS_ENDPOINTS, buildOverpassQuery: buildOverpassQuery, fetchWithFallback: fetchWithFallback,
-    version: '0.8.4', cityOf: cityOf, isNight: isNight, sunTimes: sunTimes
+    version: '0.8.5', cityOf: cityOf, isNight: isNight, sunTimes: sunTimes, mapLink: mapLink, meText: meText, smsHref: smsHref
   };
   root.FS = api;
   if (typeof module !== 'undefined') module.exports = api;

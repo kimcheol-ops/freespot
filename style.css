@@ -156,3 +156,12 @@ dialog .btnlike{display:inline-block;background:#e5e7eb;color:var(--ink);padding
 .plays button{display:flex;gap:10px;align-items:center;width:100%;min-height:56px;margin:0 0 6px;padding:8px 12px;border:1px solid var(--line);border-radius:12px;background:#fff;color:var(--ink);text-align:left}.plays i{font-style:normal;font-size:24px}.plays b,.plays small{display:block}.plays small{font-size:13px;color:var(--mute)}
 a.chip{text-decoration:none}
 .row button.sub{background:#fff;color:var(--ink);border:1px solid var(--line)}
+/* v0.8.5 내 위치·사진 보내기 */
+#btnSend{position:fixed;right:10px;bottom:calc(36vh + var(--bar) + 148px);z-index:998;width:46px;height:46px;border:0;border-radius:14px;background:var(--teal);box-shadow:0 2px 8px rgba(0,0,0,.3);font-size:23px;line-height:1;padding:0}
+@media (min-width:900px){#btnSend{bottom:144px}}
+#sendBody .pick{margin:8px 0}#sendBody input[type=text]{width:100%;font:inherit;font-size:16px;padding:11px 12px;border:1px solid var(--line);border-radius:10px;background:#fff;color:var(--ink)}
+#sendBody .chk{display:flex;gap:8px;align-items:center;min-height:44px;font-size:15px}#sendBody .chk input{width:20px;height:20px}
+.sendprev{white-space:pre-wrap;word-break:break-all;background:#f1f5f9;border-radius:12px;padding:10px 12px;font-size:14px;line-height:1.5;margin:6px 0}
+.sendbtns{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 0}.sendbtns button,.sendbtns label{display:flex;align-items:center;justify-content:center;gap:6px;min-height:54px;border-radius:14px;border:1px solid var(--line);background:#fff;color:var(--ink);font-size:16px;font-weight:700;text-align:center}
+.sendbtns .kakao{background:#fee500;border-color:#fee500;color:#191600}.sendbtns .sms{background:var(--teal);border-color:var(--teal);color:#fff}.sendbtns .all{grid-column:1/-1;font-weight:400}
+#sendPhoto img{display:block;max-width:100%;max-height:38vh;margin:6px auto;border-radius:12px}

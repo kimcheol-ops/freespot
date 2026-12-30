@@ -6038,5 +6038,110 @@
    "wash"
   ],
   "cc": "FR"
+ },
+ {
+  "name": "강남역",
+  "lat": 37.4979,
+  "lon": 127.0276,
+  "radius": 2500,
+  "date": "2026-12-30",
+  "count": 4629,
+  "cats": [
+   "parking",
+   "toilet",
+   "lodging",
+   "water",
+   "convenience",
+   "mart",
+   "food",
+   "cctv",
+   "spot",
+   "wash"
+  ],
+  "cc": "KR"
+ },
+ {
+  "name": "서면",
+  "lat": 35.1577,
+  "lon": 129.0592,
+  "radius": 2500,
+  "date": "2026-12-30",
+  "count": 679,
+  "cats": [
+   "parking",
+   "toilet",
+   "lodging",
+   "water",
+   "convenience",
+   "mart",
+   "food",
+   "cctv",
+   "spot",
+   "wash"
+  ],
+  "cc": "KR"
+ },
+ {
+  "name": "제주시",
+  "lat": 33.5,
+  "lon": 126.53,
+  "radius": 4000,
+  "date": "2026-12-30",
+  "count": 1994,
+  "cats": [
+   "parking",
+   "toilet",
+   "lodging",
+   "water",
+   "convenience",
+   "mart",
+   "food",
+   "cctv",
+   "spot",
+   "wash"
+  ],
+  "cc": "KR"
+ },
+ {
+  "name": "경복궁",
+  "lat": 37.5796,
+  "lon": 126.977,
+  "radius": 2000,
+  "date": "2026-12-30",
+  "count": 4867,
+  "cats": [
+   "parking",
+   "toilet",
+   "lodging",
+   "water",
+   "convenience",
+   "mart",
+   "food",
+   "cctv",
+   "spot",
+   "wash"
+  ],
+  "cc": "KR"
+ },
+ {
+  "name": "서울역",
+  "lat": 37.5547,
+  "lon": 126.9707,
+  "radius": 2500,
+  "date": "2026-12-30",
+  "count": 7983,
+  "cats": [
+   "parking",
+   "toilet",
+   "lodging",
+   "water",
+   "convenience",
+   "mart",
+   "food",
+   "cctv",
+   "spot",
+   "wash"
+  ],
+  "cc": "KR"
  }
 ]
