@@ -61,6 +61,12 @@
     return 2 * R * Math.asin(Math.min(1, Math.sqrt(s)));
   }
   function fmtDist(m) { return m < 1000 ? Math.round(m) + 'm' : (m / 1000).toFixed(m < 10000 ? 1 : 0) + 'km'; }
+  /** 원에 걸치는 칸 이름들(1도를 per 칸으로 나눔). 「위도칸_경도칸」 */
+  function cellsIn(p, R, per) {
+    var dy = R / 111000, dx = R / (111000 * Math.cos(p.lat * Math.PI / 180)), f = function (v) { return Math.floor(v * per + 1e-9); }, out = [];
+    for (var a = f(p.lat - dy); a <= f(p.lat + dy); a++) for (var b = f(p.lon - dx); b <= f(p.lon + dx); b++) out.push(a + '_' + b);
+    return out;
+  }
   /** 지도에서 바로 열리는 주소: 한국은 카카오맵, 해외는 구글 지도 — v0.8.5 */
   function mapLink(p) { var c = p.lat.toFixed(5) + ',' + p.lon.toFixed(5); return inKorea(p) ? 'https://map.kakao.com/link/map/' + c : 'https://www.google.com/maps?q=' + c; }
   /** 위치 보내는 글. o: { say, p, addr, acc, clock }. p 가 없으면 한마디만 */
@@ -788,7 +794,7 @@
     dedupe: dedupe, confidence: confidence, buildIndex: buildIndex, nearby: nearby, safety: safety,
     evaluate: evaluate, rank: rank, restCombos: restCombos, shouldRequery: shouldRequery, nextRadius: nextRadius, radiusForSpeed: radiusForSpeed, markFeeDoubt: markFeeDoubt,
     OVERPASS_ENDPOINTS: OVERPASS_ENDPOINTS, buildOverpassQuery: buildOverpassQuery, fetchWithFallback: fetchWithFallback,
-    version: '0.9.0', cityOf: cityOf, isNight: isNight, sunTimes: sunTimes, shelterNow: shelterNow, shelterMaybeShut: shelterMaybeShut, isCamp: isCamp, mapLink: mapLink, meText: meText, smsHref: smsHref
+    version: '0.9.1', cityOf: cityOf, isNight: isNight, sunTimes: sunTimes, shelterNow: shelterNow, shelterMaybeShut: shelterMaybeShut, isCamp: isCamp, cellsIn: cellsIn, mapLink: mapLink, meText: meText, smsHref: smsHref
   };
   root.FS = api;
   if (typeof module !== 'undefined') module.exports = api;

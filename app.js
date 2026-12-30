@@ -232,16 +232,32 @@
   }
   function wait(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
 
+  // 전국 지도 자료(오픈스트리트맵 한국 전체, 0.1도 칸): 국내는 지도 서버를 기다리지 않음. 칸을 못 받으면 null → 예전처럼 서버에서 찾음
+  var osmIdx = null, osmCells = {};
+  function osmKr(p, R, cats) {
+    if (!FS.inKorea(p)) return Promise.resolve(null);
+    osmIdx = osmIdx || getData('data/kr/osm/index.json', { cache: 'no-cache' }).catch(function () { osmIdx = null; return null; });
+    return osmIdx.then(function (ix) {
+      if (!ix || !cats.every(function (c) { return ix.cats.indexOf(c) >= 0; })) return null;
+      return Promise.all(FS.cellsIn(p, R, 10).filter(function (k) { return ix.cells.indexOf(k) >= 0; }).map(function (k) {
+        return osmCells[k] = osmCells[k] || getData('data/kr/osm/' + k + '.json?v=' + ix.date).catch(function (e) { delete osmCells[k]; throw e; });
+      })).then(function (a) { return { els: within([].concat.apply([], a), p, R), stored: true }; });
+    }).catch(function () { return null; });
+  }
+
   function loadArea(p, R, cats) {
     return bundleFor(p, R, cats).then(function (b) {
       if (b && !b.partial) return { els: within(b.j.elements, p, R), bundle: b.j.name + ' (' + b.j.date + ')' };
+      return osmKr(p, R, cats).then(function (o) { return o || loadOld(p, R, cats, b); });
+    });
+  }
+  function loadOld(p, R, cats, b) {
       return cacheAll().then(function (all) {
         var hit = FS.cacheFind(all, p, R, cats, Date.now(), KEEP_MS);
         if (hit) { var age = Date.now() - hit.t; return { els: within(hit.els, p, R), cached: true, age: age, refresh: age > FRESH_MS }; }
         if (b) return { els: within(b.j.elements, p, R), bundle: b.j.name + ' (' + b.j.date + ')', refresh: true };
         return loadLive(p, R, cats);
       });
-    });
   }
   function loadLive(p, R, cats, quiet) {
     var my = st.seq; // 새 검색이 시작됐으면 안내 문구를 덮어쓰지도, 다시 시도하지도 않음
