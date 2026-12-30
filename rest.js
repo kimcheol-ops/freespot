@@ -7,13 +7,14 @@
   // ───────────────────────── 쉼 코스 ─────────────────────────
   // 마음에 따라 어울리는 곳(0~1). 0이면 고르지 않음
   var MOODS = {
-    quiet:  { ko: '조용히',     fit: { garden: 1, temple: 1, library: 0.9, park: 0.6, beach: 0.6, viewpoint: 0.6, museum: 0.5 } },
-    water:  { ko: '물멍',       fit: { beach: 1, viewpoint: 0.5, park: 0.3 } },
-    walk:   { ko: '가볍게 걷기', fit: { park: 1, garden: 0.8, beach: 0.8, temple: 0.6, viewpoint: 0.6 } },
-    view:   { ko: '노을·전망',  fit: { viewpoint: 1, beach: 0.8, park: 0.3 } },
+    quiet:  { ko: '조용히',     fit: { garden: 1, temple: 1, library: 0.9, park: 0.6, beach: 0.6, viewpoint: 0.6, museum: 0.5, nature: 0.8, heritage: 0.6 } },
+    water:  { ko: '물멍',       fit: { beach: 1, viewpoint: 0.5, park: 0.3, port: 0.7 } },
+    walk:   { ko: '가볍게 걷기', fit: { park: 1, garden: 0.8, beach: 0.8, temple: 0.6, viewpoint: 0.6, trail: 0.9, village: 0.7, heritage: 0.6, nature: 0.6 } },
+    view:   { ko: '노을·전망',  fit: { viewpoint: 1, beach: 0.8, park: 0.3, port: 0.5 } },
     indoor: { ko: '비 올 때 실내', fit: { library: 1, museum: 0.9 } }
   };
   var WATER_RE = /해변|해수욕장|호수|강변|저수지|계곡|수변|포구/;
+  var NOT_WATER = /^(mountain|island|cave|theme|culture|experience|heritage|museum|library)$/; // 이름에 「호수」가 있어도 물가에서 쉬는 곳이 아님
   var INDOOR = { library: 1, museum: 1 };
   var COURSE = { // 걷기/차: 첫 장소까지, 다음 장소까지, 주차·화장실을 찾는 범위(m)
     walk: { reach: 2000, next: 1200, scale: 800, side: 500 },
@@ -24,7 +25,7 @@
 
   function moodFit(it, mood) {
     var f = MOODS[mood].fit[it.sub] || 0;
-    if (mood === 'water' && WATER_RE.test(it.name)) f = Math.max(f, 0.9);
+    if (mood === 'water' && WATER_RE.test(it.name) && !NOT_WATER.test(it.sub)) f = Math.max(f, 0.9);
     return f;
   }
   function moveMin(m, way) { var r = m * 1.3; return Math.max(1, Math.round(way === 'car' ? r / 500 + 3 : r / 75)); } // 차는 주차 시간 3분 더함

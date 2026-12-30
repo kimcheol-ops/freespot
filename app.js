@@ -52,6 +52,7 @@
   // tools/make_data.py 의 camp·shelter 와 같은 순서(v0.9)
   var CAMP_COLS = ['야영장명', '구분', '소재지도로명주소', '전화번호', '겨울운영', '시설', '사업주체', '위도', '경도', '데이터기준일자', '예약주소'];
   var SH_COLS = ['쉼터명', '쉼터종류', '소재지도로명주소', '개방시간', '관리기관명', '위도', '경도', '데이터기준일자'];
+  var krTour = krCells('tour', ['이름', '종류', '주소', '위도', '경도', '데이터기준일자']); // v0.9.4 tools/make_data.py tour
   var krCamp = krCells('camp', CAMP_COLS), krShelter = krCells('shelter', SH_COLS);
   var krParking = krCells('parking', PK_COLS), krToilet = krCells('toilet', WC_COLS), krCctv = krCells('cctv', ['위도', '경도', '카메라대수'], 10);
   /** 앱에 든 자료 받기. 처음 연 날은 sw.js 가 아직 저장하지 못하므로 여기서 같은 저장소('kr')에 넣음 */
@@ -80,9 +81,10 @@
       return Promise.all(jobs).then(function (xs) { return [].concat.apply([], xs).filter(function (it) { return FS.haversine(p, it) <= R; }); });
     });
   }; }
-  function krInBox(p, R) { return Promise.all([krStored(p, R), krParking(p, R), krToilet(p, R), krCctv(p, Math.min(R, 5000)),
-    krCamp(p, st.flags && st.flags.camp ? Math.max(R, 20000) : st.mode === 'rest' ? Math.max(R, 15000) : R), krShelter(p, st.flags && st.flags.shelter ? Math.max(R, 5000) : R)]).then(function (r) { // 야영장·쉼터만 볼 때는 더 멀리까지
-    return r[0].concat(r[1], r[2], r[3], r[4], r[5].filter(function (it) { return FS.shelterNow(it.extra.season, nowAt(p)); })); }); } // 철이 아닌 쉼터는 뺌
+  function krInBox(p, R, tour) { return Promise.all([krStored(p, R), krParking(p, R), krToilet(p, R), krCctv(p, Math.min(R, 5000)),
+    krCamp(p, st.flags && st.flags.camp ? Math.max(R, 20000) : st.mode === 'rest' ? Math.max(R, 15000) : R), krShelter(p, st.flags && st.flags.shelter ? Math.max(R, 5000) : R),
+    tour || st.cats.indexOf('spot') >= 0 || st.cats.indexOf('wash') >= 0 ? krTour(p, R) : []]).then(function (r) { // 야영장·쉼터만 볼 때는 더 멀리까지
+    return r[0].concat(r[1], r[2], r[3], r[4], r[5].filter(function (it) { return FS.shelterNow(it.extra.season, nowAt(p)); }), r[6]); }); } // 철이 아닌 쉼터는 뺌
   function krStored(p, R) {
     var dLat = R / 111000, dLon = R / (111000 * Math.cos(p.lat * Math.PI / 180));
     return dbp.then(function (d) { if (!d) return []; return new Promise(function (res) {
@@ -357,7 +359,8 @@
     var cls = it.fee === 'free' ? 'free' : (it.fee === 'paid' || it.fee === 'mixed') ? 'paid' : '';
     return '<span class="tag ' + cls + '">' + FS.FEE_KO[it.fee] + (it.feeInferred && it.fee === 'free' ? '?' : '') + '</span>';
   }
-  var SUB_KO = { viewpoint: '전망 좋은 곳', beach: '바닷가', library: '도서관', museum: '박물관·미술관', park: '공원', garden: '정원', temple: '절',
+  var SUB_KO = { viewpoint: '전망 좋은 곳', beach: '바닷가', library: '도서관', museum: '박물관·미술관', park: '공원', garden: '정원', temple: '절', nature: '자연 명소', mountain: '산·봉우리', island: '섬', port: '항구·포구', cave: '동굴', heritage: '역사·유적', village: '마을·거리',
+    trail: '둘레길', theme: '테마파크·동물원', landmark: '명소', culture: '문화시설', experience: '체험',
     public_bath: '목욕탕', shower: '샤워장', laundry: '빨래방·세탁소', underground: '지하', 'multi-storey': '주차빌딩', surface: '평면', street_side: '길가', lane: '노상', rooftop: '옥상',
     camp_site: '야영장', caravan_site: '오토캠핑장', hostel: '호스텔', hotel: '호텔', motel: '모텔', guest_house: '게스트하우스',
     alpine_hut: '산장', wilderness_hut: '무인 대피소', shelter: '쉼터·정자', apartment: '숙소', supermarket: '슈퍼마켓', department_store: '백화점',
@@ -452,6 +455,7 @@
     if (it.extra.operator) kv.push(['관리', it.extra.operator]);
     if (it.extra.season) kv.push(['쉼터', { cold: '한파쉼터', hot: '무더위쉼터', both: '한파·무더위 쉼터' }[it.extra.season] + ' · 업무 시간에만 여는 곳이 많으니 밤과 휴일에는 확인하고 가세요']);
     if (it.extra.amen) kv.push(['시설', it.extra.amen]);
+    if (it.extra.tour) kv.push(['확인', '여는 시간과 요금은 자료에 없으니 가기 전에 확인하세요 (한국관광공사 자료)']);
     if (it.extra.camp) kv.push(['겨울', { Y: '운영', N: '쉬는 곳' }[it.extra.winter] || '모름'], ['확인', '빈자리·요금·겨울 운영은 바뀔 수 있으니 가기 전에 확인하세요' + (it.updated ? '(고캠핑 자료 ' + it.updated.slice(0, 7) + ')' : '')]);
     if (it.extra.phone) kv.push(['전화', '<a href="tel:' + esc(it.extra.phone) + '">' + esc(it.extra.phone) + '</a>']);
     var flags = []; ['diaper:기저귀 교환대', 'shower:샤워', 'water:식수', 'power:전기', 'toilets:화장실', 'unisex:남녀공용'].forEach(function (x) { var p = x.split(':'); if (it.extra[p[0]]) flags.push(p[1]); });
@@ -1068,7 +1072,7 @@
     });
     $('#course').innerHTML = '<p class="small">주변에서 어울리는 곳을 찾는 중…</p>';
     var key = p.lat.toFixed(3) + ',' + p.lon.toFixed(3) + td.way;
-    var data = td.key === key && td.items ? Promise.resolve(td.items) : Promise.all([loadArea(p, R4.COURSE[td.way].reach, R4.COURSE_CATS), krInBox(p, R4.COURSE[td.way].reach)]).then(function (r) {
+    var data = td.key === key && td.items ? Promise.resolve(td.items) : Promise.all([loadArea(p, R4.COURSE[td.way].reach, R4.COURSE_CATS), krInBox(p, R4.COURSE[td.way].reach, true)]).then(function (r) {
       var items = build(r[0].els, r[1]);
       if (!r[0].offline) { td.key = key; td.items = items; } return items;
     });
@@ -1102,7 +1106,7 @@
     $('#course').innerHTML = '<p class="cost">' + (c.costKnown ? (c.way === 'car' ? '입장·주차 무료(추정 포함)' : '입장 무료(추정 포함)') : '요금을 모르는 곳이 있어요. 가기 전에 확인하세요') + ' · 약 ' + Math.floor(c.minutes / 60) + '시간 ' + (c.minutes % 60) + '분</p><ol class="steps">' +
       c.stops.map(function (x, i) {
         var sub = [x.kind === 'meal' ? (x.it.cat === 'convenience' ? '간단한 한 끼' : '한 끼') : subKo(x.it.sub), x.min ? (c.way === 'car' ? '차로 ' : '걸어서 ') + x.min + '분' : FS.travelText(x.d)];
-        if (x.kind === 'spot' && !x.it.hours && /^(library|museum)$/.test(x.it.sub)) sub.push('여는 시간 확인 필요');
+        if (x.kind === 'spot' && !x.it.hours && /^(library|museum|heritage|garden)$/.test(x.it.sub)) sub.push('여는 시간 확인 필요');
         if (x.parking) sub.push((x.parking.it.fee === 'free' ? '무료 주차 ' : '주차(요금 모름) ') + FS.fmtDist(x.parking.d));
         if (x.toilet) sub.push('화장실 ' + FS.fmtDist(x.toilet.d));
         return '<li data-s="' + i + '"><time>' + clock(x.at) + '</time><div><b>' + esc(title(x.it)) + '</b><div class="small">' + esc(sub.join(' · ')) + '</div></div></li>';

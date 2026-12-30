@@ -404,6 +404,11 @@
         lat: lat, lon: lon, fee: 'free', access: 'public', owner: ownerFromName(pick(row, ['쉼터명']), 'building'), hours: pick(row, ['개방시간']),
         extra: { addr: addr, operator: agency, season: pick(row, ['쉼터종류']) }, updated: upd });
     }
+    if (kind === 'tour') { // 한국관광공사 관광지·문화시설(tools/make_data.py tour). 요금·시간은 자료에 없음
+      var ts = pick(row, ['종류']), tf = /^(viewpoint|beach|park|library)$/.test(ts), tn = pick(row, ['이름']); // OSM 과 같은 기준으로 무료 추정
+      return makeItem({ id: 'kr:tour/' + idx + ':' + lat.toFixed(5) + lon.toFixed(5), src: 'kr_public', cat: ts === 'bath' ? 'wash' : 'spot', sub: ts === 'bath' ? 'public_bath' : ts, name: tn,
+        lat: lat, lon: lon, fee: tf && !/타워|케이블카|스카이|스카이워크/.test(tn) ? 'free' : 'unknown', feeInferred: tf, access: 'public', owner: ownerFromName(tn), extra: { addr: addr, tour: true }, updated: upd });
+    }
     if (kind === 'lodging') {
       var n2 = pick(row, ['야영장명', '캠핑장명', '휴양림명', '쉼터명', '시설명', '명칭']);
       var feeT = pick(row, ['이용요금', '요금', '입장료']);
@@ -772,7 +777,7 @@
     { re: /대형마트|마트|슈퍼|하나로|supermarket/gi, cat: 'mart' },
     { re: /식당|밥집?|맛집|음식|카페|커피|국밥|restaurant|cafe/gi, cat: 'food' },
     { re: /식수|약수터?|물 ?마실|음수대|drinking water/gi, cat: 'water' },
-    { re: /물멍|별멍|산책|노을|야경|풍경|볼거리|구경|쉴 ?곳|전망대/g, cat: 'spot' },
+    { re: /물멍|별멍|산책|노을|야경|풍경|볼거리|구경|쉴 ?곳|전망대|관광지?|명소|유적지?|가볼 ?만한 ?곳/g, cat: 'spot' },
     { re: /목욕탕|사우나|찜질방|샤워장?|빨래방|씻을 ?곳/g, cat: 'wash' },
     { re: /24시간?|밤새|24h/gi, flag: 'open24' },
     { re: /휠체어|장애인|wheelchair/gi, flag: 'wheelchair' },
@@ -834,7 +839,7 @@
     dedupe: dedupe, confidence: confidence, buildIndex: buildIndex, nearby: nearby, safety: safety,
     evaluate: evaluate, rank: rank, restCombos: restCombos, shouldRequery: shouldRequery, nextRadius: nextRadius, radiusForSpeed: radiusForSpeed, markFeeDoubt: markFeeDoubt,
     OVERPASS_ENDPOINTS: OVERPASS_ENDPOINTS, buildOverpassQuery: buildOverpassQuery, fetchWithFallback: fetchWithFallback,
-    version: '0.9.3', cityOf: cityOf, isNight: isNight, sunTimes: sunTimes, shelterNow: shelterNow, shelterMaybeShut: shelterMaybeShut, isCamp: isCamp, cellsIn: cellsIn, fieldStats: fieldStats, mergeReports: mergeReports, mapLink: mapLink, meText: meText, smsHref: smsHref
+    version: '0.9.4', cityOf: cityOf, isNight: isNight, sunTimes: sunTimes, shelterNow: shelterNow, shelterMaybeShut: shelterMaybeShut, isCamp: isCamp, cellsIn: cellsIn, fieldStats: fieldStats, mergeReports: mergeReports, mapLink: mapLink, meText: meText, smsHref: smsHref
   };
   root.FS = api;
   if (typeof module !== 'undefined') module.exports = api;

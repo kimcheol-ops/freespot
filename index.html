@@ -8,7 +8,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="lib/leaflet.css">
-<link rel="stylesheet" href="style.css?v=0.9.3">
+<link rel="stylesheet" href="style.css?v=0.9.4">
 </head>
 <body>
 <header id="top">
@@ -87,7 +87,7 @@
   <label id="autoRow" hidden><input type="checkbox" id="optAuto"> 휴대폰을 켜면 알림 띄우기(누르면 바로 열림)</label>
   <p id="apkRow" hidden><a class="btnlink" href="download/freespot.apk">안드로이드 앱 설치 파일 받기</a> <span id="apkNote" class="small"></span></p>
   <h4>한국 공공데이터 넣기 (CSV)</h4>
-  <p class="small">공공데이터포털에서 받은 화장실·주차장·CCTV·캠핑장 CSV(<b>위도·경도 칸이 있는 것</b>)를 고르면 이 휴대폰 안에만 저장됩니다. 전국 주차장·야영장과 일부 지역 화장실·한파쉼터·무더위쉼터는 이미 들어 있습니다.</p>
+  <p class="small">공공데이터포털에서 받은 화장실·주차장·CCTV·캠핑장 CSV(<b>위도·경도 칸이 있는 것</b>)를 고르면 이 휴대폰 안에만 저장됩니다. 전국 주차장·야영장·관광지와 일부 지역 화장실·한파쉼터·무더위쉼터는 이미 들어 있습니다.</p>
   <input type="file" id="csvFile" accept=".csv,text/csv" multiple>
   <div id="importLog" class="small"></div>
   <h4>내 제보</h4>
@@ -98,15 +98,15 @@
   <div class="row"><button id="btnBackup" type="button">파일로 저장</button><label class="btnlike">되돌리기<input type="file" id="restoreFile" accept=".json,application/json" hidden></label></div>
   <h4>저장된 지도 자료</h4>
   <button id="btnClearCache" type="button">저장된 자료 지우기</button>
-  <p class="small">지도 © OpenStreetMap 기여자 · 장소 자료 OpenStreetMap(ODbL) · 공공데이터포털(공공누리) · 날씨 Open-Meteo(CC BY 4.0) · 노래 순위 Apple Music 공개 순위 · 많이 찾아본 말 위키미디어. 정한 나라·나이대·템플릿은 이 휴대폰에만 저장됩니다. 쉼표지도 서버는 없습니다. 주변을 찾을 때 찾는 자리의 좌표와 검색한 지명이 공개 지도 서버로, 내 위치 카드를 열 때 주소를 찾으려고 내 좌표가 같은 지도 서버로, 날씨를 볼 때 약 10km 단위 좌표가 날씨 서버로, 쉼 코스와 자차 시간을 볼 때 들를 곳의 좌표가 길찾기 서버(OSRM·FOSSGIS)로 갑니다. 지도 그림은 OpenStreetMap에서 받고, 지도 스타일을 「등산·지형」이나 「위성」으로 고르면 OpenTopoMap이나 EOX(오스트리아) 서버에서 보고 있는 자리의 지도 그림을 받습니다. 주차장 요금은 전국주차장정보표준데이터(2026년), 국내 화장실은 국립공원공단·서울교통공사·전북특별자치도·제주시 등 20개 자료(공공데이터포털)를 다듬은 것, CCTV 위치는 행정안전부 CCTV정보, 공항은 OurAirports 자료입니다.</p>
+  <p class="small">지도 © OpenStreetMap 기여자 · 장소 자료 OpenStreetMap(ODbL) · 공공데이터포털(공공누리) · 관광지·야영장 한국관광공사 · 날씨 Open-Meteo(CC BY 4.0) · 노래 순위 Apple Music 공개 순위 · 많이 찾아본 말 위키미디어. 정한 나라·나이대·템플릿은 이 휴대폰에만 저장됩니다. 쉼표지도 서버는 없습니다. 주변을 찾을 때 찾는 자리의 좌표와 검색한 지명이 공개 지도 서버로, 내 위치 카드를 열 때 주소를 찾으려고 내 좌표가 같은 지도 서버로, 날씨를 볼 때 약 10km 단위 좌표가 날씨 서버로, 쉼 코스와 자차 시간을 볼 때 들를 곳의 좌표가 길찾기 서버(OSRM·FOSSGIS)로 갑니다. 지도 그림은 OpenStreetMap에서 받고, 지도 스타일을 「등산·지형」이나 「위성」으로 고르면 OpenTopoMap이나 EOX(오스트리아) 서버에서 보고 있는 자리의 지도 그림을 받습니다. 주차장 요금은 전국주차장정보표준데이터(2026년), 국내 화장실은 국립공원공단·서울교통공사·전북특별자치도·제주시 등 20개 자료(공공데이터포털)를 다듬은 것, CCTV 위치는 행정안전부 CCTV정보, 공항은 OurAirports 자료입니다.</p>
   <form method="dialog"><button class="close">닫기</button></form>
 </dialog>
 
 <script src="lib/leaflet.js"></script>
-<script src="logic.js?v=0.9.3"></script>
-<script src="rest.js?v=0.9.3"></script>
-<script src="world.js?v=0.9.3"></script>
-<script src="trend.js?v=0.9.3"></script>
-<script src="app.js?v=0.9.3"></script>
+<script src="logic.js?v=0.9.4"></script>
+<script src="rest.js?v=0.9.4"></script>
+<script src="world.js?v=0.9.4"></script>
+<script src="trend.js?v=0.9.4"></script>
+<script src="app.js?v=0.9.4"></script>
 </body>
 </html>
