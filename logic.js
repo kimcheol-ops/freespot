@@ -397,7 +397,7 @@
       var own3 = pick(row, ['사업주체']), nat = own3 === '국립자연휴양림';
       return makeItem({ id: 'kr:camp/' + idx + ':' + lat.toFixed(5) + lon.toFixed(5), src: 'kr_public', cat: 'lodging', sub: pick(row, ['구분']) || '야영장', name: pick(row, ['야영장명']),
         lat: lat, lon: lon, fee: nat ? 'paid' : 'unknown', feeText: nat ? '숲나들e 에서 예약' : '', access: 'public', owner: own3 === '민간' ? 'private' : 'public',
-        extra: { addr: addr, phone: pick(row, ['전화번호']), camp: true, winter: pick(row, ['겨울운영']), amen: pick(row, ['시설']) }, updated: upd });
+        extra: { addr: addr, phone: pick(row, ['전화번호']), camp: true, winter: pick(row, ['겨울운영']), amen: pick(row, ['시설']), book: /^https?:\/\//.test(row['예약주소'] || '') ? row['예약주소'] : '' }, updated: upd });
     }
     if (kind === 'shelter') { // 누구나 쓰는 한파·무더위 쉼터(tools/make_data.py shelter)
       return makeItem({ id: 'kr:shelter/' + idx + ':' + lat.toFixed(5) + lon.toFixed(5), src: 'kr_public', cat: 'lodging', sub: '쉼터', name: pick(row, ['쉼터명']),
@@ -834,7 +834,7 @@
     dedupe: dedupe, confidence: confidence, buildIndex: buildIndex, nearby: nearby, safety: safety,
     evaluate: evaluate, rank: rank, restCombos: restCombos, shouldRequery: shouldRequery, nextRadius: nextRadius, radiusForSpeed: radiusForSpeed, markFeeDoubt: markFeeDoubt,
     OVERPASS_ENDPOINTS: OVERPASS_ENDPOINTS, buildOverpassQuery: buildOverpassQuery, fetchWithFallback: fetchWithFallback,
-    version: '0.9.2', cityOf: cityOf, isNight: isNight, sunTimes: sunTimes, shelterNow: shelterNow, shelterMaybeShut: shelterMaybeShut, isCamp: isCamp, cellsIn: cellsIn, fieldStats: fieldStats, mergeReports: mergeReports, mapLink: mapLink, meText: meText, smsHref: smsHref
+    version: '0.9.3', cityOf: cityOf, isNight: isNight, sunTimes: sunTimes, shelterNow: shelterNow, shelterMaybeShut: shelterMaybeShut, isCamp: isCamp, cellsIn: cellsIn, fieldStats: fieldStats, mergeReports: mergeReports, mapLink: mapLink, meText: meText, smsHref: smsHref
   };
   root.FS = api;
   if (typeof module !== 'undefined') module.exports = api;

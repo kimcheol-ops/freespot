@@ -50,7 +50,7 @@
   // v0.6.2 시·도, 시·군, 국립공원이 공개한 화장실(앱에 들어 있음). 칸 순서는 tools/make_data.py WC 와 같아야 함
   var WC_COLS = ['화장실명', '구분', '소재지도로명주소', '관리기관명', '개방시간', '장애인용대변기수', '기저귀교환대유무', '화장실입구CCTV설치유무', '위도', '경도', '데이터기준일자'];
   // tools/make_data.py 의 camp·shelter 와 같은 순서(v0.9)
-  var CAMP_COLS = ['야영장명', '구분', '소재지도로명주소', '전화번호', '겨울운영', '시설', '사업주체', '위도', '경도', '데이터기준일자'];
+  var CAMP_COLS = ['야영장명', '구분', '소재지도로명주소', '전화번호', '겨울운영', '시설', '사업주체', '위도', '경도', '데이터기준일자', '예약주소'];
   var SH_COLS = ['쉼터명', '쉼터종류', '소재지도로명주소', '개방시간', '관리기관명', '위도', '경도', '데이터기준일자'];
   var krCamp = krCells('camp', CAMP_COLS), krShelter = krCells('shelter', SH_COLS);
   var krParking = krCells('parking', PK_COLS), krToilet = krCells('toilet', WC_COLS), krCctv = krCells('cctv', ['위도', '경도', '카메라대수'], 10);
@@ -441,6 +441,7 @@
         '<a target="_blank" rel="noopener" href="https://map.naver.com/p/directions/-/' + it.lon + ',' + it.lat + ',' + nm + ',,/-/car">네이버 길찾기</a>'
       : W5.countryAt(it, airports) === 'CN' ? '<a target="_blank" rel="noopener" href="https://uri.amap.com/marker?position=' + it.lon + ',' + it.lat + '&name=' + nm + '&coordinate=wgs84&callnative=1">가오더 지도(Amap)</a>' : '';
     links += '<a target="_blank" rel="noopener" href="https://www.google.com/maps/dir/?api=1&destination=' + it.lat + ',' + it.lon + '">구글 길찾기</a>';
+    if (it.extra.book) links += '<a target="_blank" rel="noopener noreferrer" href="' + esc(it.extra.book) + '">⛺ 예약·누리집</a>';
     var kv = [['분류', c.ko + (it.sub ? ' (' + subKo(it.sub) + ')' : '')], ['요금', FS.FEE_KO[it.fee] + (it.feeInferred ? ' (추정)' : '') + (it.feeText ? ' · ' + it.feeText : '')],
       ['운영', FS.OWNER_KO[it.owner] || '모름'], ['출입', FS.ACCESS_KO[it.access] || '모름'], ['시간', FS.hoursKo(it.hours) || '모름'],
       ['휠체어', it.wheelchair === 'yes' ? '가능' : it.wheelchair === 'no' ? '불가' : it.wheelchair || '모름'],
@@ -451,7 +452,7 @@
     if (it.extra.operator) kv.push(['관리', it.extra.operator]);
     if (it.extra.season) kv.push(['쉼터', { cold: '한파쉼터', hot: '무더위쉼터', both: '한파·무더위 쉼터' }[it.extra.season] + ' · 업무 시간에만 여는 곳이 많으니 밤과 휴일에는 확인하고 가세요']);
     if (it.extra.amen) kv.push(['시설', it.extra.amen]);
-    if (it.extra.camp) kv.push(['겨울', { Y: '운영', N: '쉬는 곳' }[it.extra.winter] || '모름'], ['확인', '빈자리·요금·겨울 운영은 바뀔 수 있으니 가기 전에 확인하세요' + (it.updated ? '(시설 자료 ' + it.updated.slice(0, 7) + ')' : '')]);
+    if (it.extra.camp) kv.push(['겨울', { Y: '운영', N: '쉬는 곳' }[it.extra.winter] || '모름'], ['확인', '빈자리·요금·겨울 운영은 바뀔 수 있으니 가기 전에 확인하세요' + (it.updated ? '(고캠핑 자료 ' + it.updated.slice(0, 7) + ')' : '')]);
     if (it.extra.phone) kv.push(['전화', '<a href="tel:' + esc(it.extra.phone) + '">' + esc(it.extra.phone) + '</a>']);
     var flags = []; ['diaper:기저귀 교환대', 'shower:샤워', 'water:식수', 'power:전기', 'toilets:화장실', 'unisex:남녀공용'].forEach(function (x) { var p = x.split(':'); if (it.extra[p[0]]) flags.push(p[1]); });
     if (flags.length) kv.push(['편의', flags.join(', ')]);
