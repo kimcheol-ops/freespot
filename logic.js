@@ -62,12 +62,13 @@
   }
   function fmtDist(m) { return m < 1000 ? Math.round(m) + 'm' : (m / 1000).toFixed(m < 10000 ? 1 : 0) + 'km'; }
   /** 받아 둔 해외 도시 이름이면 그 중심(지명 서버를 안 거침). 「도쿄」처럼 앞부분만 적어 여럿이면 null */
-  var CITY_ALIAS = { '괌': '괌투몬', '사이판': '사이판가라판', '하와이': '호놀룰루', '와이키키': '호놀룰루', '카파도키아': '괴레메', 'LA': '로스앤젤레스', '엘에이': '로스앤젤레스', '베니스': '베네치아', '비엔나': '빈', '푸켓': '푸껫파통', '푸껫': '푸껫파통',
+  var CITY_ALIAS = { '제주': '제주시', '제주도': '제주시', '해운대': '부산해운대', '경포대': '강릉경포', '성산일출봉': '제주성산', '만리포': '태안만리포', '전주': '전주한옥마을', '증도': '신안증도', '대천': '보령대천', '대천해수욕장': '보령대천', '홍대입구': '홍대', '차이나타운': '인천차이나타운', '울릉': '울릉도',
+    '괌': '괌투몬', '사이판': '사이판가라판', '하와이': '호놀룰루', '와이키키': '호놀룰루', '카파도키아': '괴레메', 'LA': '로스앤젤레스', '엘에이': '로스앤젤레스', '베니스': '베네치아', '비엔나': '빈', '푸켓': '푸껫파통', '푸껫': '푸껫파통',
     '호치민': '호찌민', '나짱': '나트랑', '싱가폴': '싱가포르', '발리': '발리쿠타', '코사무이': '꼬사무이', '연길': '옌지', '장가계': '장자제', '서안': '시안', '후지산': '가와구치코', '터키이스탄불': '이스탄불', '융프라우': '인터라켄',
     '라스베가스': '라스베이거스', '라스베거스': '라스베이거스', '씨애틀': '시애틀', '벤쿠버': '밴쿠버', '멜번': '멜버른', '퀸즈타운': '퀸스타운', '플로렌스': '피렌체', '밀란': '밀라노', '바로셀로나': '바르셀로나', '세비아': '세비야', '짤츠부르크': '잘츠부르크', '쮜리히': '취리히', '두브로브닉': '두브로브니크', '암스텔담': '암스테르담', '레이카비크': '레이캬비크', '에딘버러': '에든버러', '프라그': '프라하', '상해': '상하이', '북경': '베이징', '대련': '다롄', '울란바타르': '울란바토르', '울란바트르': '울란바토르', '싸이판': '사이판가라판', '사마르칸드': '사마르칸트', '타쉬켄트': '타슈켄트', '쿠알라룸프르': '쿠알라룸푸르', '랑카위섬': '랑카위' };
   function cityOf(text, list) {
     var q = String(text || '').replace(/\s+/g, ''); q = CITY_ALIAS[q.toUpperCase()] || q; var over = (list || []).filter(function (b) { return b.cc && b.cc !== 'KR'; });
-    var hit = over.filter(function (b) { return b.name === q; }); if (!hit.length && q.length > 1) hit = over.filter(function (b) { return b.name.indexOf(q) === 0; });
+    var hit = (list || []).filter(function (b) { return b.name === q; }); /* 국내 묶음은 이름이 똑같을 때만(v0.8.3) */ if (!hit.length && q.length > 1) hit = over.filter(function (b) { return b.name.indexOf(q) === 0; });
     return hit.length === 1 ? { lat: hit[0].lat, lon: hit[0].lon } : null;
   }
   /** 그 자리가 지금 밤인가(해가 지평선 아래 6도보다 낮음). 지도 「자동」에 씀 — v0.7 */
@@ -747,7 +748,7 @@
     dedupe: dedupe, confidence: confidence, buildIndex: buildIndex, nearby: nearby, safety: safety,
     evaluate: evaluate, rank: rank, restCombos: restCombos, shouldRequery: shouldRequery, nextRadius: nextRadius, radiusForSpeed: radiusForSpeed, markFeeDoubt: markFeeDoubt,
     OVERPASS_ENDPOINTS: OVERPASS_ENDPOINTS, buildOverpassQuery: buildOverpassQuery, fetchWithFallback: fetchWithFallback,
-    version: '0.8.2', cityOf: cityOf, isNight: isNight, sunTimes: sunTimes
+    version: '0.8.4', cityOf: cityOf, isNight: isNight, sunTimes: sunTimes
   };
   root.FS = api;
   if (typeof module !== 'undefined') module.exports = api;

@@ -50,12 +50,12 @@
   // v0.6.2 시·도, 시·군, 국립공원이 공개한 화장실(앱에 들어 있음). 칸 순서는 tools/make_data.py WC 와 같아야 함
   var WC_COLS = ['화장실명', '구분', '소재지도로명주소', '관리기관명', '개방시간', '장애인용대변기수', '기저귀교환대유무', '화장실입구CCTV설치유무', '위도', '경도', '데이터기준일자'];
   var krParking = krCells('parking', PK_COLS), krToilet = krCells('toilet', WC_COLS), krCctv = krCells('cctv', ['위도', '경도', '카메라대수'], 10);
-  /** 앱에 든 자료 받기. 처음 연 날은 sw.js 가 아직 저장하지 못하므로 여기서 같은 저장본에 넣음(안드로이드 앱에서는 ready 가 오지 않아 저장 안 함) */
+  /** 앱에 든 자료 받기. 처음 연 날은 sw.js 가 아직 저장하지 못하므로 여기서 같은 저장소('kr')에 넣음 */
   function getData(url, opt) {
     return fetch(url, opt).then(function (r) {
       if (!r.ok) throw 0;
       var sw = navigator.serviceWorker;
-      if (window.caches && sw && !sw.controller) { var cp = r.clone(); sw.ready.then(function () { return caches.open('freespot-v' + FS.version); }).then(function (c) { return c.put(url, cp); }).catch(function () { }); }
+      if (window.caches && sw && !sw.controller) { var cp = r.clone(); sw.ready.then(function () { return caches.open('kr'); }).then(function (c) { return c.put(url, cp); }).catch(function () { }); }
       return r.json();
     });
   }
@@ -793,7 +793,7 @@
   function updateReportCount() { var n = 0; for (var k in st.reports) n += st.reports[k].length; $('#reportCount').textContent = '지금까지 제보 ' + n + '건'; }
   $('#btnClearCache').onclick = function () {
     if (!confirm('저장된 지도 자료와 인터넷 없이 쓸 도시, 직접 넣은 공공데이터를 지울까요? 즐겨찾기와 일기는 남습니다.')) return;
-    if (window.caches) { caches.delete('tiles'); caches.delete('trip'); } store('fs_trip', []);
+    if (window.caches) { caches.delete('tiles'); caches.delete('trip'); caches.delete('kr'); } store('fs_trip', []);
     idb('cache', 'readwrite', function (os) { os.clear(); }); idb('kr', 'readwrite', function (os) { os.clear(); });
     toast('저장된 지도 자료와 공공데이터를 지웠어요');
   };
@@ -1146,6 +1146,14 @@
     navigator.share = function (o) { window.FSApp.share([o.text, o.url].filter(Boolean).join(' ')); return Promise.resolve(); };
     $('#autoRow').hidden = false; $('#optAuto').checked = window.FSApp.getAuto();
     $('#optAuto').onchange = function () { window.FSApp.setAuto(this.checked); };
+    // 인터넷이 되면 화면은 늘 최신. 설치 파일은 인터넷이 없을 때 쓰이므로 오래됐으면 알려 줌(새 파일마다 한 번)
+    fetch('download/version.json', { cache: 'no-cache' }).then(function (r) { if (!r.ok) throw 0; return r.json(); }).then(function (j) {
+      var have = (/FreeSpotApp\/([\d.]+)/.exec(navigator.userAgent) || [])[1], ok = have === j.version;
+      $('#apkRow').hidden = false; $('#apkRow a').hidden = ok; $('#apkRow a').textContent = '새 설치 파일 받기(' + j.version + ')';
+      $('#apkRow a').href = 'https://github.com/kimcheol-ops/freespot/raw/gh-pages/download/freespot.apk'; // 앱 안에서는 내려받기가 안 되어 바깥 브라우저로 엶
+      $('#apkNote').textContent = ok ? '설치 파일도 최신이에요(' + have + ')' : '설치한 파일: ' + (have || '예전 것') + '. 인터넷이 되면 그대로 써도 최신입니다. 인터넷이 안 되는 곳에 갈 때는 새 파일을 기존 앱 위에 설치하세요(지우지 마세요).';
+      if (!ok && localStorage.getItem('fs_apk') !== j.version) { keep('fs_apk', j.version); setTimeout(function () { toast('새 설치 파일이 있어요. 설정 화면에서 받을 수 있습니다', 5000); }, 6000); }
+    }).catch(function () { });
   } else if (/Android/.test(navigator.userAgent) && $('#apkRow')) $('#apkRow').hidden = false;
 
   // ── 시작 ──
