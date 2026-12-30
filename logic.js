@@ -465,6 +465,8 @@
     for (var k in b.extra) if (a.extra[k] == null || a.extra[k] === '') a.extra[k] = b.extra[k];
     a.mergedIds = (a.mergedIds || [a.id]).concat(b.mergedIds || [b.id]);
   }
+  /** 띄어쓰기와 괄호만 빼고 같은 이름인지. normName 과 달리 숫자를 남겨 「제1야영장」과 「제2야영장」을 구별 */
+  function sameName(a, b) { var f = function (s) { return String(s || '').toLowerCase().replace(/\(.*?\)|\[.*?\]|[\s·\-_.,]/g, ''); }; a = f(a); return a.length >= 3 && a === f(b); }
   function dedupe(items, params) {
     params = params || PARAMS;
     var cell = 0.002, grid = {}, out = [];
@@ -477,7 +479,7 @@
         var arr = grid[(gx + dx) + ',' + (gy + dy)]; if (!arr) continue;
         arr.forEach(function (o) {
           if (o.cat !== it.cat) return;
-          var d = haversine(o, it); if (d > R) return;
+          var d = haversine(o, it); var same = it.cat === 'lodging' && d <= 200 && o.src !== it.src && sameName(o.name, it.name); if (d > R && !same) return; // v0.9.5 야영장은 넓어서 출처마다 찍은 자리가 다름
           var sim = nameSim(o.name, it.name), ok;
           if (o.srcs.indexOf(it.src) >= 0) {
             // 같은 출처 안: 이름이 거의 같고 아주 가까울 때만(점·면 이중 등록 등)
@@ -486,7 +488,7 @@
           } else {
             ok = sim >= params.nameSimThreshold || d < R * params.nearRatio;
           }
-          if (ok && d < best) { best = d; hit = o; }
+          if ((ok || same) && d < best) { best = d; hit = o; }
         });
       }
       if (hit) mergeInto(hit, it);
@@ -839,7 +841,7 @@
     dedupe: dedupe, confidence: confidence, buildIndex: buildIndex, nearby: nearby, safety: safety,
     evaluate: evaluate, rank: rank, restCombos: restCombos, shouldRequery: shouldRequery, nextRadius: nextRadius, radiusForSpeed: radiusForSpeed, markFeeDoubt: markFeeDoubt,
     OVERPASS_ENDPOINTS: OVERPASS_ENDPOINTS, buildOverpassQuery: buildOverpassQuery, fetchWithFallback: fetchWithFallback,
-    version: '0.9.4', cityOf: cityOf, isNight: isNight, sunTimes: sunTimes, shelterNow: shelterNow, shelterMaybeShut: shelterMaybeShut, isCamp: isCamp, cellsIn: cellsIn, fieldStats: fieldStats, mergeReports: mergeReports, mapLink: mapLink, meText: meText, smsHref: smsHref
+    version: '0.9.5', cityOf: cityOf, isNight: isNight, sunTimes: sunTimes, shelterNow: shelterNow, shelterMaybeShut: shelterMaybeShut, isCamp: isCamp, cellsIn: cellsIn, fieldStats: fieldStats, mergeReports: mergeReports, mapLink: mapLink, meText: meText, smsHref: smsHref
   };
   root.FS = api;
   if (typeof module !== 'undefined') module.exports = api;
