@@ -48,7 +48,7 @@
     if (!MOODS[mood]) return null;
     var usable = function (it) { return it.access !== 'private'; };
     var pIdx = FS.buildIndex(items.filter(function (i) { return i.cat === 'parking' && usable(i) && i.access !== 'customers' && i.fee !== 'paid' && i.fee !== 'mixed'; }));
-    var tIdx = FS.buildIndex(items.filter(function (i) { return i.cat === 'toilet' && usable(i) && i.fee !== 'paid'; }));
+    var tIdx = FS.buildIndex(items.filter(function (i) { return i.cat === 'toilet' && usable(i) && i.fee !== 'paid' && !FS.inGate(i) && !FS.stationMaybeShut(i, now); }));
     var mIdx = FS.buildIndex(items.filter(function (i) { return (i.cat === 'food' || i.cat === 'convenience') && usable(i); }));
 
     function parkingNear(p) { // 무료 확인된 곳 먼저, 없으면 요금 모름

@@ -8,7 +8,7 @@
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="lib/leaflet.css">
-<link rel="stylesheet" href="style.css?v=0.9.5">
+<link rel="stylesheet" href="style.css?v=0.9.6">
 </head>
 <body>
 <header id="top">
@@ -87,7 +87,7 @@
   <label id="autoRow" hidden><input type="checkbox" id="optAuto"> 휴대폰을 켜면 알림 띄우기(누르면 바로 열림)</label>
   <p id="apkRow" hidden><a class="btnlink" href="download/freespot.apk">안드로이드 앱 설치 파일 받기</a> <span id="apkNote" class="small"></span></p>
   <h4>한국 공공데이터 넣기 (CSV)</h4>
-  <p class="small">공공데이터포털에서 받은 화장실·주차장·CCTV·캠핑장 CSV(<b>위도·경도 칸이 있는 것</b>)를 고르면 이 휴대폰 안에만 저장됩니다. 전국 주차장·야영장·관광지와 일부 지역 화장실·한파쉼터·무더위쉼터는 이미 들어 있습니다.</p>
+  <p class="small">공공데이터포털에서 받은 화장실·주차장·CCTV·캠핑장 CSV(<b>위도·경도 칸이 있는 것</b>)를 고르면 이 휴대폰 안에만 저장됩니다. 전국 주차장·야영장·관광지·지하철역 화장실과 일부 지역 화장실·한파쉼터·무더위쉼터는 이미 들어 있습니다.</p>
   <input type="file" id="csvFile" accept=".csv,text/csv" multiple>
   <div id="importLog" class="small"></div>
   <h4>내 제보</h4>
@@ -103,10 +103,10 @@
 </dialog>
 
 <script src="lib/leaflet.js"></script>
-<script src="logic.js?v=0.9.5"></script>
-<script src="rest.js?v=0.9.5"></script>
-<script src="world.js?v=0.9.5"></script>
-<script src="trend.js?v=0.9.5"></script>
-<script src="app.js?v=0.9.5"></script>
+<script src="logic.js?v=0.9.6"></script>
+<script src="rest.js?v=0.9.6"></script>
+<script src="world.js?v=0.9.6"></script>
+<script src="trend.js?v=0.9.6"></script>
+<script src="app.js?v=0.9.6"></script>
 </body>
 </html>

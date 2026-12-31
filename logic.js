@@ -361,9 +361,10 @@
       var dis = (+pick(row, ['남성용-장애인용대변기수', '장애인용대변기수']) || 0) + (+pick(row, ['여성용-장애인용대변기수']) || 0);
       var owner = /개방/.test(gubun) ? 'building' : ownerFromName(name + agency, 'public');
       if (/시청|구청|군청|주민센터|행정복지/.test(name)) owner = 'gov';
+      var stn = pick(row, ['역안내']); // v0.9.6 역 화장실: 「개찰구 밖: 어디」 또는 「개찰구 안: 어디」
       return makeItem({ id: 'kr:toilet/' + idx + ':' + lat.toFixed(5) + lon.toFixed(5), src: 'kr_public', cat: 'toilet', sub: gubun, name: name,
-        lat: lat, lon: lon, fee: 'free', feeInferred: true, access: 'public', owner: owner, hours: hours,
-        wheelchair: dis > 0 ? 'yes' : '', extra: { addr: addr, operator: agency, diaper: /있음|Y/.test(pick(row, ['기저귀교환대유무'])), cctv: /있음|Y/.test(pick(row, ['화장실입구CCTV설치유무', 'CCTV'])) }, updated: upd });
+        lat: lat, lon: lon, fee: 'free', feeInferred: true, access: /^개찰구 안/.test(stn) ? 'customers' : 'public', owner: owner, hours: hours,
+        wheelchair: dis > 0 ? 'yes' : '', extra: { addr: addr, operator: agency, station: stn, diaper: /있음|Y/.test(pick(row, ['기저귀교환대유무'])), cctv: /있음|Y/.test(pick(row, ['화장실입구CCTV설치유무', 'CCTV'])) }, updated: upd });
     }
     if (kind === 'parking') {
       var nm = pick(row, ['주차장명']);
@@ -462,6 +463,8 @@
     if (!a.hours) a.hours = b.hours;
     if (!a.wheelchair) a.wheelchair = b.wheelchair;
     if (!a.capacity) a.capacity = b.capacity;
+    var sa = a.extra.station, sb = b.extra.station; // 한 역에 노선이 둘: 두 안내를 모두 남기고, 개찰구 밖에 있는 쪽을 앞에
+    if (sb && sa !== sb) { var bIn = inGate(b); if (sa && inGate(a) && !bIn) a.access = b.access; a.extra.station = !sa ? sb : inGate(a) && !bIn ? sb + ' | ' + sa : sa + ' | ' + sb; }
     for (var k in b.extra) if (a.extra[k] == null || a.extra[k] === '') a.extra[k] = b.extra[k];
     a.mergedIds = (a.mergedIds || [a.id]).concat(b.mergedIds || [b.id]);
   }
@@ -563,14 +566,15 @@
     else if (open === false) { s -= P.closedPenalty; why.push('지금 닫힘'); }
     if (it.extra.season) {
       why.push(shelterNow(it.extra.season, ctx.now || new Date()) || '쉼터'); if (!ctx.cats || ctx.cats.length > 1) s -= 0.35; // 여러 가지를 함께 볼 때 은행·주민센터가 앞을 다 채우지 않게
-      if (shelterMaybeShut(it, ctx.now || new Date())) { s -= P.closedPenalty; why.push('지금 닫혔을 수 있음'); if (mode.mustOpen) drop = '지금 닫힘'; }
+      if (shelterMaybeShut(it, ctx.now || new Date()) || stationMaybeShut(it, ctx.now || new Date())) { s -= P.closedPenalty; why.push('지금 닫혔을 수 있음'); if (mode.mustOpen) drop = '지금 닫힘'; }
     }
     if (it.extra.winter === 'N' && [11, 0, 1].indexOf((ctx.now || new Date()).getMonth()) >= 0) { s -= P.closedPenalty; why.push('겨울에는 쉬는 곳'); if (mode.mustOpen) drop = '지금 닫힘'; }
     var conf = confidence(it, (ctx.now || new Date()).getTime());
     s += W.conf * conf;
     if (it.owner === 'gov' || it.owner === 'public') { s += W.pub; why.push(OWNER_KO[it.owner]); }
     else if (it.owner === 'building') why.push('건물');
-    if (it.access === 'customers') { s -= 0.1; why.push('이용객만'); }
+    if (it.extra.station && !it.hours) { var sh = (ctx.now || new Date()).getHours(); if (sh >= 6 && sh < 23) s += W.open * 0.8; } // 열차가 다니는 시간에는 여는 시간을 몰라도 뒤로 밀지 않음
+    if (it.access === 'customers') { s -= 0.1; why.push(inGate(it) ? '개찰구 안' : '이용객만'); }
     var sf = safety(it, ctx.cctvIndex, P);
     if (sf.cams) { s += (W.safety + (mode.safetyBoost || 0)) * sf.score; why.push('CCTV ' + sf.cams + '대 근처'); }
     if (it.wheelchair === 'yes') why.push('휠체어 가능');
@@ -601,6 +605,10 @@
     return { list: kept, dropped: ev.length - kept.length };
   }
 
+  /** 표를 찍고 들어가야 하는 역 화장실 */
+  function inGate(it) { return /^개찰구 안/.test((it.extra && it.extra.station) || ''); }
+  /** 역은 막차 뒤부터 첫차 전까지(0시 30분~5시) 문을 닫는 곳이 많음. 여는 시간을 모를 때만 */
+  function stationMaybeShut(it, now) { var m = now.getHours() * 60 + now.getMinutes(); return !!(it.extra && it.extra.station) && !it.hours && m >= 30 && m < 300; }
   /** 차박·쉼 세트: 무료(또는 요금 모름) 주차 + 가까운 화장실 + 편의점 */
   function restCombos(items, origin, ctx) {
     ctx = ctx || {}; var P = ctx.params || PARAMS, now = ctx.now || new Date();
@@ -613,7 +621,7 @@
       .map(function (p) { return { p: p, d: haversine(origin, p) }; }).sort(function (a, b) { return a.d - b.d; }).slice(0, P.comboMaxParking || 150)
       .map(function (x) { return x.p; });
     cands.forEach(function (p) {
-      var toilets = nearby(tIdx, p, P.comboToiletRadius).filter(function (n) { return n.it.access !== 'private' && n.it.fee !== 'paid'; });
+      var toilets = nearby(tIdx, p, P.comboToiletRadius).filter(function (n) { return n.it.access !== 'private' && n.it.fee !== 'paid' && !inGate(n.it) && !stationMaybeShut(n.it, now); });
       if (!toilets.length) return;
       var t = toilets[0], tOpen = isOpenAt(t.it.hours, now);
       var store = nearby(sIdx, p, P.comboStoreRadius)[0];
@@ -841,7 +849,7 @@
     dedupe: dedupe, confidence: confidence, buildIndex: buildIndex, nearby: nearby, safety: safety,
     evaluate: evaluate, rank: rank, restCombos: restCombos, shouldRequery: shouldRequery, nextRadius: nextRadius, radiusForSpeed: radiusForSpeed, markFeeDoubt: markFeeDoubt,
     OVERPASS_ENDPOINTS: OVERPASS_ENDPOINTS, buildOverpassQuery: buildOverpassQuery, fetchWithFallback: fetchWithFallback,
-    version: '0.9.5', cityOf: cityOf, isNight: isNight, sunTimes: sunTimes, shelterNow: shelterNow, shelterMaybeShut: shelterMaybeShut, isCamp: isCamp, cellsIn: cellsIn, fieldStats: fieldStats, mergeReports: mergeReports, mapLink: mapLink, meText: meText, smsHref: smsHref
+    version: '0.9.6', cityOf: cityOf, isNight: isNight, sunTimes: sunTimes, shelterNow: shelterNow, shelterMaybeShut: shelterMaybeShut, isCamp: isCamp, cellsIn: cellsIn, fieldStats: fieldStats, inGate: inGate, stationMaybeShut: stationMaybeShut, mergeReports: mergeReports, mapLink: mapLink, meText: meText, smsHref: smsHref
   };
   root.FS = api;
   if (typeof module !== 'undefined') module.exports = api;
