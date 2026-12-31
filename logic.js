@@ -329,10 +329,15 @@
     if (md >= 515 && md <= 930 && season !== 'cold') return '무더위쉼터';
     return '';
   }
+  /** 우리나라 공휴일(양력 고정 + 2026~2027 음력·대체공휴일). 해가 바뀌면 KR_HOLI 에 음력·대체공휴일을 더할 것 — v0.9.7 */
+  var KR_FIX = [101, 301, 505, 606, 815, 1003, 1009, 1225], KR_HOLI = { 2027: [206, 207, 208, 209, 513, 816, 914, 915, 916, 1004, 1011, 1227] };
+  function krHoliday(d) { var md = (d.getMonth() + 1) * 100 + d.getDate(); return KR_FIX.indexOf(md) >= 0 || (KR_HOLI[d.getFullYear()] || []).indexOf(md) >= 0; }
+  /** 평일 시간만 적힌 국내 장소는 공휴일에 열었다고 말할 수 없음 */
+  function holidayShut(it, when) { return /^Mo-Fr [^;]*$/.test(it.hours || '') && krHoliday(when) && inKorea(it) && isOpenAt(it.hours, when) === true; }
   /** 여는 시간이 안 적힌 은행·주민센터 쉼터는 밤과 주말에 닫혀 있기 쉬움 */
   function shelterMaybeShut(it, when) {
-    if (!it.extra.season || it.hours || /스마트|정류|공원|정자/.test(it.name)) return false;
-    var h = when.getHours(), d = when.getDay(); return d === 0 || d === 6 || h < 9 || h >= 18;
+    if (!it.extra.season || it.hours || /스마트|정류|공원|정자|편의점|GS25|세븐일레븐|이마트24|CU/.test(it.name)) return false;
+    var h = when.getHours(), d = when.getDay(); return d === 0 || d === 6 || krHoliday(when) || h < 9 || h >= 18;
   }
   function isCamp(it) { return it.cat === 'lodging' && (!!it.extra.camp || /^(camp_site|caravan_site)$|야영|캠핑|카라반|글램핑|휴양림/.test(it.sub)); }
   /** 데이터 종류를 머리글로 알아냄 */
@@ -403,7 +408,7 @@
     if (kind === 'shelter') { // 누구나 쓰는 한파·무더위 쉼터(tools/make_data.py shelter)
       return makeItem({ id: 'kr:shelter/' + idx + ':' + lat.toFixed(5) + lon.toFixed(5), src: 'kr_public', cat: 'lodging', sub: '쉼터', name: pick(row, ['쉼터명']),
         lat: lat, lon: lon, fee: 'free', access: 'public', owner: ownerFromName(pick(row, ['쉼터명']), 'building'), hours: pick(row, ['개방시간']),
-        extra: { addr: addr, operator: agency, season: pick(row, ['쉼터종류']) }, updated: upd });
+        extra: { addr: addr, operator: agency, season: pick(row, ['쉼터종류']), weekday: pick(row, ['평일시간']) }, updated: upd });
     }
     if (kind === 'tour') { // 한국관광공사 관광지·문화시설(tools/make_data.py tour). 요금·시간은 자료에 없음
       var ts = pick(row, ['종류']), tf = /^(viewpoint|beach|park|library)$/.test(ts), tn = pick(row, ['이름']); // OSM 과 같은 기준으로 무료 추정
@@ -554,7 +559,7 @@
     var d = haversine(origin, it), why = [], drop = null;
     if (it.access === 'private') drop = '출입 제한';
     if (mode.cats && mode.cats.indexOf(it.cat) < 0) drop = '모드 밖';
-    var open = isOpenAt(it.hours, ctx.now || new Date());
+    var holi = holidayShut(it, ctx.now || new Date()), open = holi ? null : isOpenAt(it.hours, ctx.now || new Date());
     if (mode.freeOnly && (it.fee === 'paid' || it.fee === 'mixed')) drop = '유료';
     if (mode.freeOnly && it.fee === 'unknown' && ctx.strictFree) drop = '요금 모름';
     if (mode.mustOpen && open === false) drop = '지금 닫힘';
@@ -566,8 +571,8 @@
     else if (open === false) { s -= P.closedPenalty; why.push('지금 닫힘'); }
     if (it.extra.season) {
       why.push(shelterNow(it.extra.season, ctx.now || new Date()) || '쉼터'); if (!ctx.cats || ctx.cats.length > 1) s -= 0.35; // 여러 가지를 함께 볼 때 은행·주민센터가 앞을 다 채우지 않게
-      if (shelterMaybeShut(it, ctx.now || new Date()) || stationMaybeShut(it, ctx.now || new Date())) { s -= P.closedPenalty; why.push('지금 닫혔을 수 있음'); if (mode.mustOpen) drop = '지금 닫힘'; }
     }
+    if (holi || shelterMaybeShut(it, ctx.now || new Date()) || stationMaybeShut(it, ctx.now || new Date())) { s -= P.closedPenalty; why.push('지금 닫혔을 수 있음'); if (mode.mustOpen) drop = '지금 닫힘'; }
     if (it.extra.winter === 'N' && [11, 0, 1].indexOf((ctx.now || new Date()).getMonth()) >= 0) { s -= P.closedPenalty; why.push('겨울에는 쉬는 곳'); if (mode.mustOpen) drop = '지금 닫힘'; }
     var conf = confidence(it, (ctx.now || new Date()).getTime());
     s += W.conf * conf;
@@ -849,7 +854,7 @@
     dedupe: dedupe, confidence: confidence, buildIndex: buildIndex, nearby: nearby, safety: safety,
     evaluate: evaluate, rank: rank, restCombos: restCombos, shouldRequery: shouldRequery, nextRadius: nextRadius, radiusForSpeed: radiusForSpeed, markFeeDoubt: markFeeDoubt,
     OVERPASS_ENDPOINTS: OVERPASS_ENDPOINTS, buildOverpassQuery: buildOverpassQuery, fetchWithFallback: fetchWithFallback,
-    version: '0.9.6', cityOf: cityOf, isNight: isNight, sunTimes: sunTimes, shelterNow: shelterNow, shelterMaybeShut: shelterMaybeShut, isCamp: isCamp, cellsIn: cellsIn, fieldStats: fieldStats, inGate: inGate, stationMaybeShut: stationMaybeShut, mergeReports: mergeReports, mapLink: mapLink, meText: meText, smsHref: smsHref
+    version: '0.9.7', cityOf: cityOf, isNight: isNight, sunTimes: sunTimes, shelterNow: shelterNow, shelterMaybeShut: shelterMaybeShut, krHoliday: krHoliday, holidayShut: holidayShut, isCamp: isCamp, cellsIn: cellsIn, fieldStats: fieldStats, inGate: inGate, stationMaybeShut: stationMaybeShut, mergeReports: mergeReports, mapLink: mapLink, meText: meText, smsHref: smsHref
   };
   root.FS = api;
   if (typeof module !== 'undefined') module.exports = api;

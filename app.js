@@ -51,7 +51,7 @@
   var WC_COLS = ['화장실명', '구분', '소재지도로명주소', '관리기관명', '개방시간', '장애인용대변기수', '기저귀교환대유무', '화장실입구CCTV설치유무', '위도', '경도', '데이터기준일자', '역안내'];
   // tools/make_data.py 의 camp·shelter 와 같은 순서(v0.9)
   var CAMP_COLS = ['야영장명', '구분', '소재지도로명주소', '전화번호', '겨울운영', '시설', '사업주체', '위도', '경도', '데이터기준일자', '예약주소'];
-  var SH_COLS = ['쉼터명', '쉼터종류', '소재지도로명주소', '개방시간', '관리기관명', '위도', '경도', '데이터기준일자'];
+  var SH_COLS = ['쉼터명', '쉼터종류', '소재지도로명주소', '개방시간', '관리기관명', '위도', '경도', '데이터기준일자', '평일시간'];
   var krTour = krCells('tour', ['이름', '종류', '주소', '위도', '경도', '데이터기준일자']); // v0.9.4 tools/make_data.py tour
   var krCamp = krCells('camp', CAMP_COLS), krShelter = krCells('shelter', SH_COLS);
   var krParking = krCells('parking', PK_COLS), krToilet = krCells('toilet', WC_COLS), krCctv = krCells('cctv', ['위도', '경도', '카메라대수'], 10);
@@ -174,7 +174,7 @@
   function passFlags(e) {
     var it = e.it, f = st.flags;
     if (f.camp && !FS.isCamp(it) || f.shelter && !it.extra.season) return false;
-    if (f.openNow && FS.isOpenAt(it.hours, nowAt(st.pos)) === false) return false;
+    if (f.openNow && (FS.isOpenAt(it.hours, nowAt(st.pos)) === false || FS.holidayShut(it, nowAt(st.pos)))) return false;
     if (f.open24 && !FS.is24h(it.hours)) return false;
     if (f.wheelchair && it.wheelchair !== 'yes') return false;
     if (f.freeOnly && !(it.fee === 'free' && !it._doubt)) return false;
@@ -290,7 +290,7 @@
   }
   function useful(items, p) {
     if (st.mode === 'cctv') return items.filter(function (it) { return it.cat === 'cctv'; }).length;
-    return FS.rank(items, p, st.mode, { now: nowAt(p), cats: st.cats, strictFree: $('#optStrict').checked }).list.filter(function (e) { return !st.flags.camp && !st.flags.shelter || passFlags(e); }).length;
+    return FS.rank(items, p, st.mode, { now: nowAt(p), cats: st.cats, strictFree: $('#optStrict').checked }).list.filter(function (e) { return st.flags.camp || st.flags.shelter ? passFlags(e) : !e.it.extra.season; }).length; // 은행·주민센터 쉼터만 많다고 넓혀 찾기를 멈추지 않게
   }
 
   // 새 검색이 오면 앞 검색 결과는 버림(v0.3: 예전엔 「찾는 중」이면 다른 단추가 안 먹었음)
@@ -396,7 +396,7 @@
     }).join('');
     var rule = st.mode === 'rest' ? '<li class="rule">차 안에서 쉬기만 하세요. 공영주차장에서 텐트·취사·불 피우기는 과태료 30만~50만 원입니다. 텐트는 목록의 야영장에서 치세요. <button type="button" data-rule="1">차박 안전 보기</button></li>' : '';
     $('#list').innerHTML = rule + (html || '<li><div class="li-main"><div class="li-name">' + (st.more ? '가까운 자료에는 없어서 더 받는 중입니다' : '조건에 맞는 곳이 없습니다') + '</div><div class="li-why">' +
-      (st.flags.shelter ? '쉼터 자료를 공개한 곳만 나옵니다. 여기에 없으면 가까운 주민센터·도서관·은행도 쉼터인 경우가 많으니 전화로 물어보세요. ' : '') +
+      (st.flags.shelter ? '누구나 쓸 수 있는 쉼터만 나옵니다. 경로당처럼 회원이 쓰는 곳은 뺐어요. ' : '') +
       (Object.keys(st.flags).some(function (k) { return st.flags[k]; }) ? '위쪽 거르기(지금 열림·24시간 등)를 끄거나 ' : '') + '분류를 더 고르거나 지도를 옮겨 다시 찾아 보세요.</div></div></li>');
     if (st.lastQuery) $('#speed').textContent = { kr: '공공데이터', bundle: '지역 묶음', cache: '저장본', offline: '오프라인', live: '실시간' }[st.lastQuery.from] + ' · ' + (st.lastQuery.ms < 1000 ? st.lastQuery.ms + 'ms' : (st.lastQuery.ms / 1000).toFixed(1) + '초');
     $('#list').onclick = function (ev) { if (ev.target.closest('[data-rule]')) return openToday('safe'); var li = ev.target.closest('li[data-i]'); if (li) showDetail(rows[+li.dataset.i]); };
@@ -453,7 +453,7 @@
     if (it.capacity) kv.splice(5, 0, ['규모', it.capacity + '면']);
     if (it.extra.addr) kv.push(['주소', it.extra.addr]);
     if (it.extra.operator) kv.push(['관리', it.extra.operator]);
-    if (it.extra.season) kv.push(['쉼터', { cold: '한파쉼터', hot: '무더위쉼터', both: '한파·무더위 쉼터' }[it.extra.season] + ' · 업무 시간에만 여는 곳이 많으니 밤과 휴일에는 확인하고 가세요']);
+    if (it.extra.season) kv.push(['쉼터', { cold: '한파쉼터', hot: '무더위쉼터', both: '한파·무더위 쉼터' }[it.extra.season] + ' · ' + (it.extra.weekday ? '평일 ' + it.extra.weekday + '. ' : '') + '업무 시간에만 여는 곳이 많으니 밤과 주말·공휴일에는 확인하고 가세요']);
     if (it.extra.amen) kv.push(['시설', it.extra.amen]);
     if (it.extra.station) kv.push(['역 안', it.extra.station + (FS.inGate(it) ? ' (표를 찍고 들어가야 합니다)' : '') + ' · 지도에는 역 가운데로 표시됩니다']);
     if (it.extra.tour) kv.push(['확인', '여는 시간과 요금은 자료에 없으니 가기 전에 확인하세요 (한국관광공사 자료)']);
