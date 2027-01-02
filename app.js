@@ -264,16 +264,25 @@
     osmIdx = osmIdx || getData('data/kr/osm/index.json', { cache: 'no-cache' }).catch(function () { osmIdx = null; return null; });
     return osmIdx.then(function (ix) {
       if (!ix || !cats.every(function (c) { return ix.cats.indexOf(c) >= 0; })) return null;
+      var lost = 0, got = 0; // 한 칸을 못 받아도 나머지는 씀. 한 번 더 받아 보고, 그래도 빠지면 알림
       return Promise.all(FS.cellsIn(p, R, 10).filter(function (k) { return ix.cells.indexOf(k) >= 0; }).map(function (k) {
-        return osmCells[k] = osmCells[k] || getData('data/kr/osm/' + k + '.json?v=' + ix.date).catch(function (e) { delete osmCells[k]; throw e; });
-      })).then(function (a) { return { els: within([].concat.apply([], a), p, R), stored: true }; });
+        var u = 'data/kr/osm/' + k + '.json?v=' + ix.date;
+        osmCells[k] = osmCells[k] || getData(u).catch(function () { return wait(600).then(function () { return getData(u); }); }).catch(function (e) { delete osmCells[k]; throw e; });
+        return osmCells[k].then(function (x) { got++; return x; }, function () { lost++; return []; });
+      })).then(function (a) { return lost && !got ? null : { els: within([].concat.apply([], a), p, R), stored: true, lost: lost }; });
     }).catch(function () { return null; });
   }
 
   function loadArea(p, R, cats) {
     return bundleFor(p, R, cats).then(function (b) {
       if (b && !b.partial) return { els: within(b.j.elements, p, R), bundle: b.j.name + ' (' + b.j.date + ')' };
-      return osmKr(p, R, cats).then(function (o) { return o || loadOld(p, R, cats, b); });
+      return osmKr(p, R, cats).then(function (o) {
+        if (o && o.lost) {
+          if (b) { var have = {}; o.els.forEach(function (e) { have[e.type + e.id] = 1; }); o.els = o.els.concat(within(b.j.elements, p, R).filter(function (e) { return !have[e.type + e.id]; })); } // 빠진 칸은 지역 묶음으로 채움
+          setTimeout(function () { toast('둘레 자료를 일부 못 받았어요. 잠시 뒤 다시 찾으면 더 나와요', 4000); }, 800);
+        }
+        return o || loadOld(p, R, cats, b);
+      });
     });
   }
   function loadOld(p, R, cats, b) {
@@ -1040,7 +1049,8 @@
     var cc = $('#readCc').value || W5.countryAt(st.pos || centerPos(), airports) || '', L = $('#readText').value.split(/\n+/).map(function (x) { return x.trim(); }).filter(Boolean).slice(0, 30); if (cc === 'KR') cc = 'US';
     $('#readOut').innerHTML = L.map(function (x) {
       var h = FSHangul.read(x, cc); if (!h) return '<li><span class="small" translate="no">' + esc(x) + '</span><b>' + (/[가-힣]/.test(x) ? '이미 한글이에요' : '읽는 법을 몰라요') + '</b></li>';
-      return '<li><span class="small" translate="no">' + esc(x) + '</span><b>' + esc(h.ko) + '</b>' + (h.say !== h.ko ? '<span class="small">소리: ' + esc(h.say) + '</span>' : '') + (h.rough ? '<span class="small">어림 · 실제와 다를 수 있어요</span>' : '') + '<button type="button" data-say="' + esc(x) + '" data-lang="' + (RD_SAY[h.how] || 'en-US') + '">🔊</button></li>';
+      var mean = FSHangul.sign(x); // 금지·위험 표지는 뜻을 크게
+      return '<li><span class="small" translate="no">' + esc(x) + '</span><b>' + esc(mean || h.ko) + '</b>' + (mean ? '<span class="small">표지 뜻이에요</span>' : '') + (h.say !== (mean || h.ko) ? '<span class="small">소리: ' + esc(h.say) + '</span>' : '') + (h.rough ? '<span class="small">어림 · 실제와 다를 수 있어요</span>' : '') + '<button type="button" data-say="' + esc(x) + '" data-lang="' + (RD_SAY[h.how] || 'en-US') + '">🔊</button></li>';
     }).join('');
   }
   $('#btnRead').onclick = function () { $('#menu').close(); $('#readDlg').showModal(); readNow(); };
