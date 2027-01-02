@@ -427,6 +427,15 @@
   }
   map.on('moveend', drawTags);
 
+  // 새 여행경보를 받아 두고(인터넷이 없으면 지난번 것) 보이던 목록도 고침
+  try { FSAlert.use(JSON.parse(localStorage.getItem('fs_alert') || 'null')); } catch (e) { }
+  function newAlert() {
+    if (!navigator.onLine) return; fetch('data/alert.json', { cache: 'no-cache' }).then(function (r) { if (!r.ok) throw 0; return r.json(); }).then(function (j) {
+      var was = FSAlert.DATE; if (!FSAlert.use(j)) return; try { localStorage.setItem('fs_alert', JSON.stringify(j)); } catch (e) { } if (j.date !== was && st.items && st.items.length) render();
+    }).catch(function () { });
+  }
+  newAlert(); window.addEventListener('online', newAlert); document.addEventListener('visibilitychange', function () { if (!document.hidden) newAlert(); });
+
   /** 외교부 여행경보 한 줄. all: 1단계와 경보 없음도 보임 */
   function alertBox(cc, p, all) {
     var a = FSAlert.at(cc, p); if (!a || a.rank < 2 && !all) return '';

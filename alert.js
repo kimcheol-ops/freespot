@@ -1,4 +1,4 @@
-/* 쉼표지도 외교부 여행경보(v0.13). 출처: 외교부 해외안전여행 www.0404.go.kr 「단계별 여행경보」「특별여행주의보」. 목록을 사람이 읽고 옮김 — 바뀌면 DATE 와 함께 고칠 것 */
+/* 쉼표지도 외교부 여행경보(v0.13). 출처: 외교부 해외안전여행 www.0404.go.kr 「단계별 여행경보」「특별여행주의보」. 새 경보는 data/alert.json 으로 받음(use). 아래 표는 그것을 못 받았을 때 쓰는 처음 값 */
 (function (root) {
   'use strict';
   var DATE = '2027-01-02', URL0 = 'https://www.0404.go.kr/travelAlert/apntStatus/stepTravelAlert';
@@ -32,5 +32,13 @@
     var days = Math.floor((Date.now() - new Date(DATE + 'T00:00:00+09:00')) / 864e5);
     return { lv: lv, rank: RANK[lv], name: lv ? (lv === 'S' ? '' : lv + '단계 ') + STEP[lv][0] : '', act: lv ? STEP[lv][1] : '', ko: a && a[1] || '', where: where, more: a && a[2] || '', date: DATE, old: days > 30, url: URL0 };
   }
-  root.FSAlert = { at: at, DATE: DATE };
+  /** 새로 받은 표로 바꿈. 더 오래됐거나 모양이 이상하면 쓰지 않음 */
+  function use(j) {
+    var ok = function (v) { return RANK[v] != null; }, txt = function (v) { return typeof v === 'string' && !/[<>&]/.test(v); }, ks = j && j.A ? Object.keys(j.A) : [];
+    if (!j || !/^\d{4}-\d\d-\d\d$/.test(j.date) || j.date < DATE || ks.length < 50 || !j.A.CN || !Array.isArray(j.AREA)) return false;
+    if (!ks.every(function (k) { var a = j.A[k]; return Array.isArray(a) && ok(a[0]) && txt(a[1]) && txt(a[2]); })) return false;
+    if (!j.AREA.every(function (x) { return x.length === 7 && ok(x[5]) && txt(x[6]) && x.slice(1, 5).every(function (n) { return typeof n === 'number'; }); })) return false;
+    DATE = root.FSAlert.DATE = j.date; A = j.A; AREA = j.AREA; return true;
+  }
+  root.FSAlert = { at: at, use: use, DATE: DATE };
 })(window);
