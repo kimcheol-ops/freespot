@@ -113,3 +113,7 @@
 [data-ui=easy] .rep button{flex:1 1 30%;word-break:keep-all}
 .mini{height:88px}
 [data-ui=bento] #list{grid-auto-rows:max-content}
+/* v0.15.1 */
+[data-dark][data-ui=bento] #list li:not([data-i]):not(.rule):not(.pickone){background:#1b2840}
+.onering{border:4px solid #ffb703;border-radius:50%;box-shadow:0 0 0 3px rgba(15,61,58,.85);background:rgba(255,183,3,.22)}
+@media (max-width:899px){.roomy #sheet:not(.tall):not(.low){height:54vh}.roomy :is(#btnPlace,#btnStyle,#btnSend){margin-bottom:18vh}.roomy .leaflet-bottom{margin-bottom:18vh}}

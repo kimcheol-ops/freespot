@@ -493,6 +493,7 @@
       (st.flags.shelter ? '누구나 쓸 수 있는 쉼터만 나옵니다. 경로당처럼 회원이 쓰는 곳은 뺐어요. ' : '') +
       (Object.keys(st.flags).some(function (k) { return st.flags[k]; }) ? '위쪽 거르기(지금 열림·24시간 등)를 끄거나 ' : '') + '분류를 더 고르거나 지도를 옮겨 다시 찾아 보세요.</div></div></li>');
     if (st.lastQuery) $('#speed').textContent = { kr: '공공데이터', bundle: '지역 묶음', cache: '저장본', offline: '오프라인', live: '실시간' }[st.lastQuery.from] + ' · ' + (st.lastQuery.ms < 1000 ? st.lastQuery.ms + 'ms' : (st.lastQuery.ms / 1000).toFixed(1) + '초');
+    document.body.classList.toggle('roomy', !!(one && rule)); // 안내가 위에 있으면 목록을 넓혀 「여기로 가기」가 보이게
     if (one) drawOne(rows, 0);
     $('#list').onclick = function (ev) { if (ev.target.closest('[data-rule]')) return openToday('safe');
       var o = ev.target.closest('[data-one]'), idea = ev.target.closest('[data-idea]'); if (idea) { $('#q').value = idea.dataset.idea; return runQuery(idea.dataset.idea); }
@@ -502,13 +503,17 @@
     $('#summary').textContent = (st.mode === 'rest' ? '쉼 세트 ' : st.mode !== 'basic' ? modeKo(st.mode) + ' · ' : '') + rows.length + '곳 · 무료 ' + nFree + (dropped ? ' · 조건 밖 ' + dropped : '') + ' · 반경 ' + FS.fmtDist(st.lastQuery ? st.lastQuery.radius : 0);
     if (fit) fitRows(rows, p);
   }
+  var oneRing = null;
   /** 「AI 한 곳」 카드: 추천 순서를 그대로 쓰고 까닭과 모르는 점을 함께 보임. 휴대폰 안에서 계산 */
   function drawOne(rows, n) {
-    var e = rows[n], it = e.it, why = e.why.filter(Boolean), dist = st.sort === 'dist', bad = why.filter(function (w) { return /닫힘|엇갈림|모름|확인/.test(w); }), good = why.filter(function (w) { return bad.indexOf(w) < 0; });
+    var e = rows[n], it = e.it, why = e.why.filter(function (w) { return w && !/^무료|요금 모름/.test(w); }), dist = st.sort === 'dist', bad = why.filter(function (w) { return /닫힘|엇갈림|모름|확인/.test(w); }), good = why.filter(function (w) { return bad.indexOf(w) < 0; });
     $('#list .pickone').innerHTML = '<p class="hi">' + (n ? (n + 1) + '번째로 ' + (dist ? '가까운 곳이에요' : '좋은 곳이에요') : dist ? '여기가 제일 가까워요' : rows.length > 1 ? rows.length + '곳을 견줘 보니 여기가 제일 좋아요' : '조건에 맞는 곳은 여기예요') + '</p><h2>' + nameHtml(it) + '</h2><p class="far">' + FS.CATS[it.cat].ko + ' · ' + FS.fmtDist(e.d) + ' · ' + FS.travelText(e.d) + '</p>' +
       '<p class="why">' + feeTag(it) + (good.length ? ' ' + esc(good.join(' · ')) : '') + (bad.length ? '<br>⚠️ 가기 전에 보세요: ' + esc(bad.join(' · ')) : '') + '</p><div class="acts"><button type="button" data-one="' + n + '">여기로 가기</button>' + (rows.length > 1 ? '<button type="button" data-next="1" data-one="' + n + '">다른 곳</button>' : '') + '</div>';
     $('#list .ideas').innerHTML = '<p>지금 시간에 많이 필요한 것</p><div>' + FSUI.ideas(nowAt(st.pos).getHours()).map(function (x) { return '<button type="button" data-idea="' + x[2] + '">' + x[0] + ' ' + x[1] + '</button>'; }).join('') + '</div>';
     document.querySelectorAll('#list li[data-i]').forEach(function (li) { li.hidden = +li.dataset.i === n; });
+    if (oneRing) layer.removeLayer(oneRing); // 지도에서도 어느 곳인지 보이게
+    oneRing = L.marker([it.lat, it.lon], { icon: L.divIcon({ className: 'onering', iconSize: [58, 58] }), interactive: false, zIndexOffset: -500 }).addTo(layer);
+    if (n) { var v = viewBox(), q = map.latLngToContainerPoint([it.lat, it.lon]), low = Math.min(v.b, $('#sheet').getBoundingClientRect().top); if (q.x < v.l + 30 || q.x > v.r - 70 || q.y < v.t + 30 || q.y > low - 30) goTo(it); }
   }
   function fitRows(rows, p) {
     if (rows.length) {
@@ -520,6 +525,7 @@
   }
   // ── v0.6.6 CCTV 화면 ── 위치만 보여 줌. 방범 영상은 공개되지 않으므로 공식 공개 영상으로 이어 줌
   function renderCctv(p, fit) {
+    document.body.classList.remove('roomy');
     var rows = st.items.filter(function (it) { return it.cat === 'cctv'; }).map(function (it) { return { it: it, d: FS.haversine(p, it), n: it.extra.cams || 1 }; }).sort(function (a, b) { return a.d - b.d; });
     var sum = function (m) { return rows.reduce(function (n, e) { return n + (e.d <= m ? e.n : 0); }, 0); };
     rows.slice(60).forEach(function (e) { L.circleMarker([e.it.lat, e.it.lon], { renderer: cctvCanvas, radius: 6, color: '#fff', weight: 1.5, fillColor: '#0f172a', fillOpacity: .8, interactive: false }).addTo(cctvLayer); });
@@ -623,7 +629,7 @@
   function viewBox() { // 지도에서 실제로 보이는 네모(px)
     var h = $('#top').getBoundingClientRect().bottom, w = window.innerWidth, H = window.innerHeight;
     if (w >= 900) return { l: 412, t: h, r: w, b: H };
-    return { l: 0, t: h, r: w, b: H - $('#tabbar').offsetHeight - Math.min($('#sheet').offsetHeight, H * 0.36) };
+    return { l: 0, t: h, r: w, b: H - $('#tabbar').offsetHeight - (document.body.classList.contains('roomy') && !$('#sheet').classList.contains('low') ? H * 0.54 : Math.min($('#sheet').offsetHeight, H * 0.36)) };
   }
   function goTo(p, z) {
     var v = viewBox(), s = map.getSize(); z = z || map.getZoom();
