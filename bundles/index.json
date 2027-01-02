@@ -7319,5 +7319,110 @@
    "wash"
   ],
   "cc": "KR"
+ },
+ {
+  "name": "칭다오구시가",
+  "lat": 36.066,
+  "lon": 120.318,
+  "radius": 3000,
+  "date": "2027-01-02",
+  "count": 690,
+  "cats": [
+   "parking",
+   "toilet",
+   "lodging",
+   "water",
+   "convenience",
+   "mart",
+   "food",
+   "cctv",
+   "spot",
+   "wash"
+  ],
+  "cc": "CN"
+ },
+ {
+  "name": "칭다오라오산",
+  "lat": 36.14,
+  "lon": 120.66,
+  "radius": 7000,
+  "date": "2027-01-02",
+  "count": 63,
+  "cats": [
+   "parking",
+   "toilet",
+   "lodging",
+   "water",
+   "convenience",
+   "mart",
+   "food",
+   "cctv",
+   "spot",
+   "wash"
+  ],
+  "cc": "CN"
+ },
+ {
+  "name": "칭다오스라오런",
+  "lat": 36.095,
+  "lon": 120.465,
+  "radius": 3500,
+  "date": "2027-01-02",
+  "count": 165,
+  "cats": [
+   "parking",
+   "toilet",
+   "lodging",
+   "water",
+   "convenience",
+   "mart",
+   "food",
+   "cctv",
+   "spot",
+   "wash"
+  ],
+  "cc": "CN"
+ },
+ {
+  "name": "칭다오북역",
+  "lat": 36.169,
+  "lon": 120.371,
+  "radius": 3000,
+  "date": "2027-01-02",
+  "count": 186,
+  "cats": [
+   "parking",
+   "toilet",
+   "lodging",
+   "water",
+   "convenience",
+   "mart",
+   "food",
+   "cctv",
+   "spot",
+   "wash"
+  ],
+  "cc": "CN"
+ },
+ {
+  "name": "칭다오진사탄",
+  "lat": 35.962,
+  "lon": 120.235,
+  "radius": 4000,
+  "date": "2027-01-02",
+  "count": 45,
+  "cats": [
+   "parking",
+   "toilet",
+   "lodging",
+   "water",
+   "convenience",
+   "mart",
+   "food",
+   "cctv",
+   "spot",
+   "wash"
+  ],
+  "cc": "CN"
  }
 ]

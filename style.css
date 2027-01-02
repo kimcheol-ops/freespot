@@ -165,3 +165,5 @@ a.chip{text-decoration:none}
 .sendbtns{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 0}.sendbtns button,.sendbtns label{display:flex;align-items:center;justify-content:center;gap:6px;min-height:54px;border-radius:14px;border:1px solid var(--line);background:#fff;color:var(--ink);font-size:16px;font-weight:700;text-align:center}
 .sendbtns .kakao{background:#fee500;border-color:#fee500;color:#191600}.sendbtns .sms{background:var(--teal);border-color:var(--teal);color:#fff}.sendbtns .all{grid-column:1/-1;font-weight:400}
 #sendPhoto img{display:block;max-width:100%;max-height:38vh;margin:6px auto;border-radius:12px}
+.saybig{font-family:"Noto Sans SC","Noto Sans CJK SC","Microsoft YaHei",system-ui,sans-serif;font-size:clamp(34px,11vw,60px);line-height:1.35;font-weight:700;margin:12px 0;word-break:break-all}
+.chk2{width:100%;border-collapse:collapse;font-size:15px}.chk2 td,.chk2 th{border-top:1px solid var(--line);padding:4px 2px;text-align:center}.chk2 td:first-child,.chk2 th:first-child{text-align:left}.chk2 button{width:52px;height:44px;border:1px solid var(--line);border-radius:10px;background:#fff;font-size:18px}

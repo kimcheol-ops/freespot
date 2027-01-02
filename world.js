@@ -114,6 +114,33 @@
     CITIES.forEach(function (b) { if (Math.abs(b.lat - p.lat) > 0.2) return; var d = FS.haversine(p, b); if (d < bd && d <= (b.radius || 0) + 2000) { bd = d; cc = b.cc; } });
     return cc;
   }
+  // v0.10 칭다오 가는 곳: [한글, 현지 글자, 위도, 경도, 다른 이름들]. 좌표는 오픈스트리트맵(2027-01-02). 인터넷이 없어도 이름으로 찾음
+  var PLACES = [
+    ['칭다오역', '青岛站', 36.0637, 120.3093, '역 기차역 서역 青岛站'], ['칭다오북역', '青岛北站', 36.16947, 120.3719, '북역 青岛北站'], ['칭다오 공항', '青岛胶东国际机场', 36.3603, 120.0896, '공항 자오둥공항 교동공항 국제공항 자오둥국제공항 교동국제공항 青岛胶东国际机场 胶东机场'],
+    ['잔교', '栈桥', 36.06063, 120.3146, '*잔교 잔차오 栈桥'], ['5·4광장', '五四广场', 36.06449, 120.3753, '*54광장 오사광장 5월의바람 五四广场'], ['칭다오 맥주박물관', '青岛啤酒博物馆', 36.07897, 120.3425, '맥주박물관 맥주공장 맥주거리 青岛啤酒博物馆'],
+    ['팔대관', '八大关', 36.05379, 120.3456, '*팔대관 바다관 八大关'], ['소청도', '小青岛', 36.0528, 120.3187, '샤오칭다오 등대 小青岛'], ['신호산 공원', '信号山公园', 36.06633, 120.3264, '신호산 신호산공원 信号山公园'], ['천주교당', '圣弥爱尔大教堂', 36.06801, 120.3156, '천주교당 성당 성미카엘성당 대성당 天主教堂'],
+    ['소어산 공원', '小鱼山公园', 36.05866, 120.3312, '*소어산 소어산공원 小鱼山公园'], ['제1해수욕장', '第一海水浴场', 36.0566, 120.3372, '제1해수욕장 1해수욕장 해수욕장 第一海水浴场'], ['제2해수욕장', '第二海水浴场', 36.04994, 120.3467, '제2해수욕장 2해수욕장 第二海水浴场'],
+    ['스라오런 해수욕장', '石老人海水浴场', 36.09064, 120.4633, '*스라오런 *석노인 석노인해수욕장 스라오런해수욕장 石老人'], ['라오산 타이칭궁', '太清宫', 36.1402, 120.6718, '*타이칭궁 *태청궁 타이칭 태청 太清宫'], ['라오산', '崂山风景区', 36.1402, 120.6718, '*라오산 *노산 라오산풍경구 崂山'],
+    ['올림픽 요트센터', '青岛奥帆中心', 36.05314, 120.3855, '올림픽요트센터 요트센터 올림픽공원 요트경기장 奥帆中心'], ['중산공원', '中山公园', 36.06626, 120.3479, '중산공원 中山公园'], ['타이둥 보행가', '台东步行街', 36.08319, 120.3463, '타이둥 타이동 태동 타이둥야시장 타이동야시장 야시장 台东步行街'],
+    ['해저세계', '青岛海底世界', 36.05691, 120.3308, '해저세계 수족관 아쿠아리움 青岛海底世界'], ['금사탄 해수욕장', '金沙滩', 35.9585, 120.2402, '*금사탄 *진사탄 황금해변 金沙滩'], ['피차이위안', '劈柴院', 36.07104, 120.313, '*피차이위안 벽시원 먹자골목 꼬치거리 劈柴院'], ['독일총독부 옛 관저', '青岛德国总督楼旧址', 36.06475, 120.3279, '영빈관 독일총독부 총독관저 迎宾馆']
+  ].map(function (x) { return { ko: x[0], zh: x[1], lat: x[2], lon: x[3], cc: 'CN', keys: x[4].split(' ') }; });
+  /** 이름표에서 찾기. 「칭다오 …」로 적거나, 다른 곳과 헷갈리지 않는 이름(*)과 현지 글자는 그대로 */
+  function placeOf(text) {
+    var q = String(text || '').toLowerCase().replace(/[\s·.ㆍ]+/g, ''), m = q.match(/^(중국)?(칭다오|칭따오|청도|qingdao)(시)?(.+)$/), r = m ? m[4] : q;
+    if (!r) return null; if (!m && /^青岛.+/.test(q)) m = [0], r = q;
+    return PLACES.filter(function (p) { return p.keys.some(function (k) { return k.replace('*', '') === r && (m || k[0] === '*' || /[\u4e00-\u9fff]/.test(k)) || m && p.zh === '青岛' + r; }) || p.ko.length > 5 && p.ko.replace(/[\s·]+/g, '') === r; })[0] || null;
+  }
+  /** 우리나라에도 중국에도 있는 이름: 어느 쪽인지 물음 */
+  function twoPlaces(text) {
+    var q = String(text || '').replace(/\s+/g, '');
+    if (q === '청도') return [{ ko: '중국 칭다오(청도)', lat: 36.062, lon: 120.38 }, { ko: '경북 청도군', lat: 35.64794, lon: 128.73557 }];
+    if (q === '청도역') return [{ ko: '중국 칭다오역', lat: 36.0637, lon: 120.3093 }, { ko: '경북 청도역', lat: 35.63985, lon: 128.74617 }];
+    return null;
+  }
+  // 여행에서 자주 쓰는 말 더(나라 말: [우리말, 현지 말])
+  var MORE = { 'zh-CN': [['저는 한국 사람이에요. 중국어를 못해요', '我是韩国人，不会说中文。'], ['여기로 가 주세요(화면을 보여 주며)', '请带我去这里。'], ['공항으로 가 주세요', '请带我去青岛胶东国际机场。'], ['여기에서 세워 주세요', '请在这里停车。'], ['얼마예요?', '多少钱？'],
+    ['현금으로 내도 되나요?', '可以付现金吗？'], ['외국 카드로 낼 수 있나요?', '可以刷外国信用卡吗？'], ['영수증 주세요', '请给我小票。'], ['휴지 있나요?', '请问有卫生纸吗？'], ['물 한 병 주세요', '请给我一瓶水。'], ['맵지 않게 해 주세요', '请不要放辣。'], ['와이파이 비밀번호가 뭐예요?', '请问Wi-Fi密码是多少？'],
+    ['여기에서 잠깐 쉬어도 되나요?', '可以在这里休息一下吗？'], ['길을 잃었어요', '我迷路了。'], ['몸이 아파요. 병원에 데려다 주세요', '我不舒服，请送我去医院。'], ['경찰을 불러 주세요', '请帮我报警。']] };
   /** 나라 이름만 적었으면 나라 코드, 아니면 빈칸. 「중국」을 지도에서 찾으면 나라 한가운데 시골로 가던 것을 막음 — v0.9.9 */
   var CC_ALIAS = { 한국: 'KR', 우리나라: 'KR', 타이완: 'TW', 터키: 'TR', 몽고: 'MN', 타이: 'TH', 오스트레일리아: 'AU', 체코공화국: 'CZ', 미합중국: 'US', 아메리카: 'US', 사이판: 'MP', 그루지야: 'GE',
     KOREA: 'KR', JAPAN: 'JP', CHINA: 'CN', TAIWAN: 'TW', VIETNAM: 'VN', THAILAND: 'TH', PHILIPPINES: 'PH', USA: 'US', FRANCE: 'FR', ITALY: 'IT', SPAIN: 'ES', GERMANY: 'DE', UK: 'GB', AUSTRALIA: 'AU', CANADA: 'CA' };
@@ -239,5 +266,5 @@
     return true;
   }
 
-  root.FSWorld = { COUNTRIES: COUNTRIES, PHRASES: PHRASES, PHRASE_KO: PHRASE_KO, FERRIES: FERRIES, PORT: PORT, countryAt: countryAt, countryOf: countryOf, setCities: setCities, localNow: localNow, airportsNear: airportsNear, landLinked: landLinked, planTrip: planTrip, hm: hm, applyLegs: applyLegs };
+  root.FSWorld = { COUNTRIES: COUNTRIES, PHRASES: PHRASES, PHRASE_KO: PHRASE_KO, FERRIES: FERRIES, PORT: PORT, countryAt: countryAt, countryOf: countryOf, PLACES: PLACES, placeOf: placeOf, twoPlaces: twoPlaces, MORE: MORE, setCities: setCities, localNow: localNow, airportsNear: airportsNear, landLinked: landLinked, planTrip: planTrip, hm: hm, applyLegs: applyLegs };
 })(typeof window !== 'undefined' ? window : this);

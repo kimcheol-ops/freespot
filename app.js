@@ -463,10 +463,11 @@
     if (flags.length) kv.push(['편의', flags.join(', ')]);
     var combo = e.toilet ? '<p class="combo">🚻 화장실 ' + FS.fmtDist(e.toilet.d) + ' · ' + esc(title(e.toilet.it)) + (e.store ? '<br>🏪 ' + FS.CATS[e.store.it.cat].ko + ' ' + FS.fmtDist(e.store.d) + ' · ' + esc(title(e.store.it)) : '') + '</p>' : '';
     $('#detailBody').innerHTML = '<h3>' + esc(title(it)) + '</h3><div>' + feeTag(it) + e.why.filter(function (w) { return !/요금 모름/.test(w); }).map(function (w) { return '<span class="tag">' + esc(w) + '</span>'; }).join('') + '</div>' + combo +
-      '<div class="go">' + links + '</div><div class="go2"><button id="btnFav">' + (isFav(it) ? '★ 즐겨찾기 빼기' : '☆ 즐겨찾기') + '</button><button id="btnShare">🔗 위치 공유</button>' + (it.fee === 'free' ? '<button id="btnSaved">아낀 돈 적기</button>' : '') + '</div><dl class="kv">' + kv.map(function (r) { return '<dt>' + r[0] + '</dt><dd style="margin:0">' + (r[0] === '전화' ? r[1] : esc(r[1])) + '</dd>'; }).join('') + '</dl>' +
+      '<div class="go">' + links + '</div><div class="go2"><button id="btnFav">' + (isFav(it) ? '★ 즐겨찾기 빼기' : '☆ 즐겨찾기') + '</button><button id="btnShare">🔗 위치 공유</button>' + (it.fee === 'free' ? '<button id="btnSaved">아낀 돈 적기</button>' : '') + (W5.countryAt(it, airports) === 'CN' && /[\u4e00-\u9fff]/.test(it.name) ? '<button id="btnTaxi">🚕 기사에게 보여 주기</button>' : '') + '</div><dl class="kv">' + kv.map(function (r) { return '<dt>' + r[0] + '</dt><dd style="margin:0">' + (r[0] === '전화' ? r[1] : esc(r[1])) + '</dd>'; }).join('') + '</dl>' +
       '<h4>직접 가 보니 어땠나요?</h4><div class="rep">' +
       [['ok', '맞아요 👍'], ['paid', '유료였어요'], ['closed', '닫혀 있어요'], ['gone', '없어졌어요'], ['dirty', '이용 불편']].map(function (b) { return '<button data-r="' + b[0] + '">' + b[1] + '</button>'; }).join('') + ((it.reports || []).length ? '<button data-r="undo">내 제보 지우기</button>' : '') +
       '</div><p class="small">제보는 이 휴대폰에 저장되어 신뢰도에 바로 반영됩니다. (공유 서버는 다음 단계)</p>';
+    if ($('#btnTaxi')) $('#btnTaxi').onclick = function () { bigSay({ big: '请带我去' + it.name + '。', ko: '이곳으로 가 주세요', lang: 'zh-CN' }); };
     $('#detailBody').querySelector('.rep').onclick = function (ev) {
       var b = ev.target.closest('[data-r]'); if (!b) return;
       if (b.dataset.r === 'undo') { (it.mergedIds || [it.id]).forEach(function (id) { delete st.reports[id]; }); keep('fs_reports', JSON.stringify(st.reports)); $('#detail').close(); toast('제보를 지웠어요. 다시 찾을게요'); return search(st.pos, { quiet: true }); }
@@ -720,9 +721,19 @@
   var PRESETS = ['근처 무료 화장실', '급해요', '근처 무료 주차', '차박 할 곳', '24시간 편의점', '근처 식수', '밤길 안심 화장실', '근처 캠핑장'];
   function geocode(place) {
     var key = place.toLowerCase();
+    var two = W5.twoPlaces(place), known = W5.placeOf(place);
+    if (two) return Promise.resolve({ ask: two }); if (known) return Promise.resolve({ lat: known.lat, lon: known.lon });
     return bundleIdx.then(function (list) { var c = FS.cityOf(place, list), cc = c ? '' : W5.countryOf(place); return c || (cc ? { cc: cc } : geocodeNet(place, key)); });
   }
   function geoTurn() { var w = Math.max(0, lastGeo + 1100 - Date.now()); lastGeo = Date.now() + w; return wait(w); } // 무료 주소 서버 예의: 한꺼번에 불려도 1초에 한 번씩 차례로
+  /** 인터넷이 없거나 지명 서버가 모를 때: 이번에 연 지역 묶음 안의 장소 이름에서 찾음 */
+  function inBundles(place) {
+    var q = place.toLowerCase().replace(/\s+/g, ''); if (q.length < 2) return Promise.resolve(null);
+    return Promise.all(Object.keys(bundleCache).map(function (k) { return bundleCache[k].catch(function () { return null; }); })).then(function (a) {
+      var hit = null; a.forEach(function (j) { if (j) j.elements.forEach(function (e) { var g = e.tags || {}, c = e.lat != null ? e : e.center; if (!hit && c && [g.name, g['name:ko'], g['name:en']].some(function (n) { return n && n.toLowerCase().replace(/\s+/g, '').indexOf(q) >= 0; })) hit = { lat: c.lat, lon: c.lon }; }); });
+      return hit;
+    });
+  }
   function geocodeNet(place, key) {
     if (geoCache[key]) return Promise.resolve(geoCache[key]); // 한 번 찾은 지명은 바로
     return geoTurn().then(function () {
@@ -758,13 +769,22 @@
     }
     $('#summary').textContent = '“' + place + '” 위치를 찾는 중…'; $('#sheet').classList.add('loading');
     var my = ++st.seq; // 앞서 하던 검색은 멈춤
-    geocode(place).then(function (p) {
+    geocode(place).then(function (p) { return p || inBundles(place); }, function (e) { return inBundles(place).then(function (p) { if (p) return p; throw e; }); }).then(function (p) {
       if (my !== st.seq) return;
-      if (!p) { $('#sheet').classList.remove('loading'); render(); return toast('“' + place + '”을(를) 못 찾았어요. 지명을 바꿔 보세요'); }
+      if (!p) return lost('못 찾았어요', '지명을 바꾸거나 현지 글자로 적어 보세요');
+      if (p.ask) { $('#sheet').classList.remove('loading'); render(); return askPlace(place, p.ask, cats); }
       if (p.far) { $('#sheet').classList.remove('loading'); render(); return toast('「' + place + '」은(는) 넓어서 못 찾아요. 도시 이름을 적어 주세요', 4000); }
       if (p.cc) { $('#sheet').classList.remove('loading'); render(); plFind = { cats: cats, what: what }; return openPlace(p.cc); } // 나라 이름: 도시를 고르게 함
       st.follow = false; track = false; goTo(p, 15); toast(place + ' · ' + what); search(p);
-    }).catch(function () { if (my !== st.seq) return; $('#sheet').classList.remove('loading'); render(); toast('지명 검색 서버가 응답하지 않습니다'); });
+    }).catch(function () { if (my === st.seq) lost(navigator.onLine ? '지금은 못 찾아요' : '인터넷이 없어 못 찾아요', navigator.onLine ? '지명 서버가 답하지 않아요. 잠시 뒤 다시 해 보세요' : '도시 이름이나 「칭다오 잔교」 같은 이름은 인터넷 없이도 찾을 수 있어요'); });
+    // 못 찾았는데 앞의 목록만 남아 새 결과처럼 보이던 것을 막음
+    function lost(a, b) { $('#sheet').classList.remove('loading'); render(); $('#summary').textContent = '“' + place + '” ' + a + (st.pos ? ' · 아래는 앞서 찾은 곳이에요' : ''); toast(b, 4000); }
+  }
+  /** 같은 이름이 두 나라에 있을 때 고르게 함 */
+  function askPlace(name, two, cats) {
+    plFind = { cats: cats, two: two, what: '' };
+    $('#placeBody').innerHTML = '<p><b>어느 “' + esc(name) + '”인가요?</b></p><div class="go2">' + two.map(function (x, i) { return '<button type="button" data-two="' + i + '">' + esc(x.ko) + '</button>'; }).join('') + '</div>';
+    if (!$('#placeDlg').open) $('#placeDlg').showModal();
   }
   $('#searchForm').onsubmit = function (ev) { ev.preventDefault(); var t = $('#q').value.trim(); if (t) runQuery(t); };
   function showSuggest() {
@@ -865,11 +885,14 @@
   // 인터넷 없이 쓸 도시(v0.7.7): 도시 자료를 「trip」 저장 칸에 둠. 앱 버전이 바뀌어도 남음(sw.js)
   function tripList() { return store('fs_trip').filter(function (n) { return typeof n === 'string'; }); }
   function keepCity(b) {
-    var u = ['bundles/index.json', 'data/airports.json', 'bundles/' + encodeURIComponent(b.name) + '.json?v=' + b.date + '-' + b.count];
+    return bundleIdx.then(function (l) { return keepAll(b, l.filter(function (x) { return x.name.indexOf(b.name) === 0 && x.cc === b.cc; })); }); // 「칭다오」를 저장하면 「칭다오공항」 등도 함께
+  }
+  function keepAll(b, parts) {
+    var u = ['bundles/index.json', 'data/airports.json'].concat(parts.map(function (x) { return 'bundles/' + encodeURIComponent(x.name) + '.json?v=' + x.date + '-' + x.count; }));
     return caches.open('trip').then(function (c) { return c.addAll(u.map(function (x) { return new Request(x, { cache: 'reload' }); })); }).then(function () { store('fs_trip', tripList().filter(function (n) { return n !== b.name; }).concat(b.name)); });
   }
   function dropCity(name) {
-    return caches.open('trip').then(function (c) { return c.keys().then(function (ks) { return Promise.all(ks.filter(function (k) { return decodeURIComponent(new URL(k.url).pathname).slice(-(name.length + 14)) === '/bundles/' + name + '.json'; }).map(function (k) { return c.delete(k); })); }); })
+    return caches.open('trip').then(function (c) { return c.keys().then(function (ks) { return Promise.all(ks.filter(function (k) { return decodeURIComponent(new URL(k.url).pathname).indexOf('/bundles/' + name) >= 0; }).map(function (k) { return c.delete(k); })); }); })
       .then(function () { store('fs_trip', tripList().filter(function (n) { return n !== name; })); });
   }
   function tripBox(list, cc) {
@@ -904,6 +927,7 @@
   }
   $('#placeBody').addEventListener('click', function (ev) {
     var b = ev.target.closest('button'); if (!b) return;
+    if (b.dataset.two) { var f2 = plFind, x2 = f2.two[+b.dataset.two]; $('#placeDlg').close(); ++st.seq; st.follow = false; track = false; goTo(x2, 15); toast(x2.ko); return search({ lat: x2.lat, lon: x2.lon }); }
     if (b.dataset.keep) {
       b.disabled = true; b.textContent = '저장하는 중…';
       bundleIdx.then(function (l) { return keepCity(l.filter(function (x) { return x.name === b.dataset.keep; })[0]); }).then(function () { toast('저장했어요. 인터넷이 없어도 볼 수 있어요'); openPlace($('#plCc').value); }, function () { b.disabled = false; b.textContent = '「' + b.dataset.keep + '」 저장하기'; toast('저장하지 못했어요. 인터넷과 남은 공간을 확인해 주세요', 4000); });
@@ -932,6 +956,22 @@
     var t = '[쉼표지도 현장 기록] ' + s.places + '곳' + (s.freeN ? ' · 무료 표시 ' + s.freeOk + '/' + s.freeN + ' 맞음' : '') + '\n' + s.last.slice(0, 100).map(function (x) { var d = new Date(x.t); return (d.getMonth() + 1) + '/' + d.getDate() + ' ' + (x.n || x.id) + ' · 앱: ' + ({ free: '무료', 'free?': '무료?', paid: '유료', mixed: '일부 유료' }[x.said] || '모름') + ' → ' + (KO[x.type] || x.type); }).join('\n');
     if (navigator.share) navigator.share({ text: t }).catch(function () { }); else copyText(t, '현장 기록을 복사했어요');
   };
+  // v0.10 현장 시험표: 인터넷이 있을 때와 비행기 모드를 따로 적고 글로 보냄. 이 휴대폰에만 저장
+  var CHECKS = ['앱이 10초 안에 열림', '내 위치가 맞게 나옴', '화장실 목록이 나옴', '칭다오 잔교 검색', '칭다오 공항 검색', '장소를 눌러 자세히 보기', '지도 그림이 보임', '길찾기(가오더 지도) 열림', '중국어 크게 보기', '중국어 소리', '즐겨찾기 저장', '위치·사진 보내기'], CK = ['', '⭕', '❌'];
+  function drawChecks() {
+    var v = store('fs_check'); if (!Array.isArray(v) || v.length !== CHECKS.length * 2) v = CHECKS.concat(CHECKS).map(function () { return 0; });
+    $('#checkBody').innerHTML = '<p class="small">칸을 누를 때마다 ⭕ → ❌ → 빈칸으로 바뀝니다. 「없이」는 비행기 모드를 켜고 시험하세요.</p><table class="chk2"><tr><th>해 볼 것</th><th>인터넷<br>있을 때</th><th>인터넷<br>없이</th></tr>' + CHECKS.map(function (c, i) {
+      return '<tr><td>' + c + '</td>' + [i, i + CHECKS.length].map(function (k) { return '<td><button type="button" data-ck="' + k + '" aria-label="' + c + (k === i ? ' 인터넷 있을 때' : ' 인터넷 없이') + '">' + (CK[v[k]] || '　') + '</button></td>'; }).join('') + '</tr>'; }).join('') + '</table><div class="go2"><button type="button" data-cksend="1">결과 보내기</button><button type="button" data-ckclear="1">모두 지우기</button></div>';
+    return v;
+  }
+  $('#btnCheck').onclick = function () { $('#menu').close(); drawChecks(); $('#checkDlg').showModal(); };
+  $('#checkBody').addEventListener('click', function (ev) {
+    var b = ev.target.closest('button'); if (!b) return; var v = drawChecks();
+    if (b.dataset.ck) { v[+b.dataset.ck] = (v[+b.dataset.ck] + 1) % 3; store('fs_check', v); drawChecks(); }
+    else if (b.dataset.ckclear) { if (confirm('시험표를 모두 지울까요?')) { store('fs_check', []); drawChecks(); } }
+    else { var t = '[쉼표지도 현장 시험] v' + FS.version + '\n' + CHECKS.map(function (c, i) { return c + ' · 있을 때 ' + (CK[v[i]] || '-') + ' · 없이 ' + (CK[v[i + CHECKS.length]] || '-'); }).join('\n');
+      if (navigator.share) navigator.share({ text: t }).catch(function () { }); else copyText(t, '시험 결과를 복사했어요'); }
+  });
   $('#btnClearCache').onclick = function () {
     if (!confirm('저장된 지도 자료와 인터넷 없이 쓸 도시, 직접 넣은 공공데이터를 지울까요? 즐겨찾기와 일기는 남습니다.')) return;
     if (window.caches) { caches.delete('tiles'); caches.delete('trip'); caches.delete('kr'); } store('fs_trip', []);
@@ -1153,9 +1193,11 @@
     function say(h) { if (my === td.seq && $('#trip')) { td.tripHtml = h; $('#trip').innerHTML = h; } }
     (from ? geocode(from) : Promise.resolve(st.pos || centerPos())).then(function (a) {
       if (!a) return say('<p>출발지 “' + esc(from) + '”을(를) 못 찾았습니다.</p>');
+      if (a.ask) a = a.ask[1];
       if (a.cc || a.far) return say('<p>출발지는 “' + esc(from) + '”처럼 나라 이름 말고 도시 이름을 적어 주세요.</p>');
       return Promise.all([geocode(to), getAirports()]).then(function (r) {
         var b = r[0]; if (!b) return say('<p>“' + esc(to) + '”을(를) 못 찾았습니다.</p>');
+        if (b.ask) return say('<p>“' + esc(to) + '”은(는) 두 곳이 있어요. 중국이면 「칭다오」, 경북이면 「청도군」으로 적어 주세요.</p>');
         if (b.cc || b.far) return say('<p>“' + esc(to) + '”의 어느 도시로 갈지 적어 주세요. 위의 「나라별 도시 고르기」에서 골라도 됩니다.</p>');
         if (!r[1]) return say('<p>공항 자료를 받지 못했습니다. 잠시 뒤 다시 눌러 주세요.</p>');
         var t = W5.planTrip(a, b, r[1]); td.trip = { to: b, t: t };
@@ -1177,16 +1219,27 @@
     if (c && t.to !== 'KR') {
       h += '<h4>' + c.ko + '에서 알아 둘 것</h4><dl class="kv"><dt>운전</dt><dd>' + c.lic + ' · 차는 ' + c.side + '으로 다님' + (c.licNote ? '. ' + c.licNote : '') + '</dd><dt>긴급전화</dt><dd>' + c.tel.map(function (x) { return x[0] + ' <a href="tel:' + x[1] + '">' + x[1] + '</a>'; }).join(' · ') + '</dd>' +
         (rates && rates[c.cur] ? '<dt>환율</dt><dd>1만 원 ≈ ' + (rates[c.cur] * 10000).toLocaleString('ko-KR', { maximumFractionDigits: rates[c.cur] * 10000 < 100 ? 1 : 0 }) + ' ' + c.cur + ' <a class="small" target="_blank" rel="noopener" href="https://www.exchangerate-api.com">Rates By Exchange Rate API</a></dd>' : '') + '</dl>' + (c.note ? '<p class="small">' + c.note + '</p>' : '') +
-        '<h4>보여 주는 말</h4><ul class="phr">' + W5.PHRASES[c.lang].map(function (x, i) { return '<li><span class="small">' + W5.PHRASE_KO[i] + '</span><b lang="' + c.lang + '">' + x + '</b><button type="button" data-say="' + i + '" data-lang="' + c.lang + '" aria-label="소리로 듣기">듣기</button></li>'; }).join('') + '</ul>' +
+        phraseBox(c, t.to) +
         '<p class="small">면허와 긴급번호는 떠나기 전 <a target="_blank" rel="noopener" href="https://www.0404.go.kr">외교부 해외안전여행</a>에서 다시 확인하세요. 영사콜센터 <a href="tel:+82232100404">+82-2-3210-0404</a></p>';
     }
     return h + '<div class="go2"><button type="button" data-do="goto">' + esc(name) + ' 주변 화장실·쉴 곳 보기</button></div>';
   }
-  function speak(i, lang) {
+  /** 현지 사람에게 보여 주는 말. 누르면 화면 가득 크게 보임(인터넷 없이도 됨) */
+  function phraseBox(c, cc) {
+    var L = W5.PHRASES[c.lang].map(function (x, i) { return [W5.PHRASE_KO[i], x]; }).concat(W5.MORE[c.lang] || []), P = W5.PLACES.filter(function (p) { return p.cc === cc; });
+    return '<h4>보여 주는 말</h4><p class="small">누르면 크게 보여요. 그대로 보여 주거나 소리로 들려주세요.</p>' +
+      (P.length ? '<div class="pick">' + P.map(function (p) { return '<button type="button" class="chip" data-big="请带我去' + esc(p.zh) + '。" data-ko="' + esc(p.ko) + '까지 가 주세요" data-lang="' + c.lang + '">🚕 ' + esc(p.ko) + '</button>'; }).join('') + '</div>' : '') +
+      '<ul class="phr">' + L.map(function (x) { return '<li><span class="small">' + x[0] + '</span><b lang="' + c.lang + '">' + x[1] + '</b><button type="button" data-big="' + esc(x[1]) + '" data-ko="' + esc(x[0]) + '" data-lang="' + c.lang + '">크게</button></li>'; }).join('') + '</ul>';
+  }
+  function bigSay(d) {
+    $('#sayBody').innerHTML = '<p class="saybig" lang="' + d.lang + '">' + esc(d.big) + '</p><p class="small">' + esc(d.ko) + '</p><div class="go2"><button type="button" id="saySpeak">🔊 소리로 듣기</button></div>';
+    $('#saySpeak').onclick = function () { speak(d.big, d.lang); }; $('#sayDlg').showModal();
+  }
+  function speak(text, lang) {
     var code = { ja: 'ja-JP', vi: 'vi-VN', th: 'th-TH', id: 'id-ID', ms: 'ms-MY', en: 'en-US' }[lang] || lang;
-    if (window.FSApp) return window.FSApp.speak(W5.PHRASES[lang][i], code);
+    if (window.FSApp) return window.FSApp.speak(text, code);
     if (!window.speechSynthesis) return toast('이 기기는 소리로 읽기가 안 됩니다');
-    var u = new SpeechSynthesisUtterance(W5.PHRASES[lang][i]); u.lang = code; u.rate = 0.9;
+    var u = new SpeechSynthesisUtterance(text); u.lang = code; u.rate = 0.9;
     speechSynthesis.cancel(); speechSynthesis.speak(u);
   }
 
@@ -1212,7 +1265,7 @@
     if (!kr && !airports) getAirports().then(function (a) { if (a && td.tab === 'safe' && $('#today').open) drawSafe(); });
     $('#todayBody').innerHTML = '<h4>급할 때</h4><div class="go">' + (kr
       ? '<a href="tel:119">119 구조·구급</a><a href="tel:112">112 경찰</a><a href="tel:1330">1330 여행 안내</a><a href="tel:109">109 마음 상담</a>'
-      : (cc ? cc.tel.map(function (x) { return '<a href="tel:' + x[1] + '">' + x[1] + ' ' + x[0] + '</a>'; }).join('') : '') + '<a href="tel:+82232100404">영사콜센터</a>') + '</div>' + (kr ? '' : '<p class="small">' + (cc ? cc.ko + ' 번호로 보여 드립니다. ' : '') + '나라마다 긴급번호가 다르니 도착하면 먼저 확인하세요.</p>') +
+      : (cc ? cc.tel.map(function (x) { return '<a href="tel:' + x[1] + '">' + x[1] + ' ' + x[0] + '</a>'; }).join('') : '') + '<a href="tel:+82232100404">영사콜센터</a>') + '</div>' + (kr ? '' : '<p class="small">' + (cc ? cc.ko + ' 번호로 보여 드립니다. ' : '') + '나라마다 긴급번호가 다르니 도착하면 먼저 확인하세요.</p>' + (cc ? phraseBox(cc, W5.countryAt(here, airports)) : '')) +
       '<h4>믿는 사람에게 알리기</h4><p class="small">지금 위치와 연락할 시각을 담은 글을 만듭니다. 보낼 사람은 직접 고릅니다.</p><div class="row"><select id="sfHour" aria-label="연락할 시각">' +
       [1, 2, 3, 6, 12].map(function (h) { return '<option value="' + h + '">' + h + '시간 뒤까지 연락할게요</option>'; }).join('') + '</select><button type="button" data-do="tell">글 만들기</button></div>' +
       '<h4>차에서 쉴 때' + (kr ? '' : '(한국 기준)') + '</h4><ul class="tips"><li>공영주차장에서는 텐트·취사·불 피우기를 하지 마세요. 과태료가 1차 30만, 2차 40만, 3차부터 50만 원입니다.</li>' +
@@ -1239,7 +1292,7 @@
     else if (d.do === 'map') courseOnMap();
     else if (d.do === 'tell') tellSomeone();
     else if (d.dest) { $('#tpTo').value = d.dest; runTrip(); }
-    else if (d.say) speak(+d.say, d.lang);
+    else if (d.big) bigSay(d);
     else if (d.do === 'goto') { var g = td.trip.to; $('#today').close(); st.follow = false; track = false; goTo(g, 15); search({ lat: g.lat, lon: g.lon }); }
     else if (d.s) stopDetail(td.course.stops[+d.s]);
     else if (d.won) $('#svWon').value = d.won;
