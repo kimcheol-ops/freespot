@@ -132,10 +132,10 @@
     var away = style === 'off' && navigator.onLine && !FSOff.covers(centerPos()); // 칭다오 밖이고 인터넷이 되면 빈 화면 대신 기본 지도
     if (style === 'off' && !away) {
       if (base) { map.removeLayer(base); base = null; baseUrl = ''; } if (!under) under = FSOff.layer({ zIndex: 0 }).addTo(map);
-      map.getPane('tilePane').dataset.look = ''; $('#btnStyle').textContent = STYLES.off.i; return;
+      map.getPane('tilePane').dataset.look = FSUI.dark() ? 'dark' : ''; $('#btnStyle').textContent = STYLES.off.i; return;
     }
     if (away && under) { map.removeLayer(under); under = null; }
-    var s = STYLES[style], url = s.url || OSM_URL, look = style === 'auto' ? (FS.isNight(centerPos()) ? 'dark' : '') : s.look || '';
+    var s = STYLES[style], url = s.url || OSM_URL, look = style === 'auto' ? (FS.isNight(centerPos()) ? 'dark' : '') : s.look || (style === 'basic' && FSUI.dark() ? 'dark' : '');
     if (url !== baseUrl) {
       if (base) map.removeLayer(base);
       var ok = 0, bad = 0, mine = base = L.tileLayer(url, Object.assign({ maxZoom: 19, crossOrigin: true, attribution: OSM_BY }, s.o || {})).addTo(map); baseUrl = url;
@@ -145,13 +145,26 @@
     }
     map.getPane('tilePane').dataset.look = look; $('#btnStyle').textContent = s.i;
   }
+  // v0.15 화면 꾸미기: 배치 5가지 × 밝기 3가지
+  function drawUi() {
+    $('#uiBody').innerHTML = '<div class="uis">' + Object.keys(FSUI.UIS).map(function (k) { var u = FSUI.UIS[k]; return '<button type="button" data-ui-set="' + k + '" aria-pressed="' + (k === FSUI.ui) + '"><span class="mini ' + k + '" aria-hidden="true"><u class="a"></u><u class="b"></u><u class="c"></u></span><b>' + u.ko + '</b><small>' + u.d + '</small></button>'; }).join('') + '</div>' +
+      '<h4>밝기</h4><div class="seg">' + Object.keys(FSUI.LIGHTS).map(function (k) { return '<button type="button" data-light-set="' + k + '" aria-pressed="' + (k === FSUI.light) + '">' + FSUI.LIGHTS[k] + '</button>'; }).join('') + '</div><p class="small">누르면 바로 바뀌어요. 언제든 「기본」으로 돌아올 수 있어요.</p>';
+  }
+  function openUi() { drawUi(); if (!$('#uiDlg').open) $('#uiDlg').showModal(); }
+  function setUi(o) { if (FSUI.light === 'auto' || o.light === 'auto') o.night = FS.isNight(centerPos()); if (!FSUI.set(o)) return; applyStyle(); if (st.pos && st.items) render(); }
+  $('#btnUi').onclick = function () { $('#menu').close(); openUi(); };
+  $('#uiBody').addEventListener('click', function (ev) {
+    var b = ev.target.closest('button'); if (!b) return; if (b.dataset.uiSet) { setUi({ ui: b.dataset.uiSet }); $('#sheet').classList.remove('low', 'tall'); $('#list').scrollTop = 0; } else setUi({ light: b.dataset.lightSet }); drawUi();
+  });
+  setInterval(function () { setUi({}); }, 300000); map.on('moveend', function () { if (FSUI.light === 'auto') setUi({}); });
   function openStyle() {
-    $('#styleBody').innerHTML = '<div class="tiles">' + Object.keys(STYLES).map(function (k) { var s = STYLES[k]; return '<div class="tile"><button type="button" data-style="' + k + '" aria-pressed="' + (k === style) + '"><i>' + s.i + '</i>' + s.ko + '<small>' + s.d + '</small></button></div>'; }).join('') + '</div>';
+    $('#styleBody').innerHTML = '<button type="button" class="wide" id="goUi" style="margin:0 0 10px">🎨 화면 모양·밝기 꾸미기</button><div class="tiles">' + Object.keys(STYLES).map(function (k) { var s = STYLES[k]; return '<div class="tile"><button type="button" data-style="' + k + '" aria-pressed="' + (k === style) + '"><i>' + s.i + '</i>' + s.ko + '<small>' + s.d + '</small></button></div>'; }).join('') + '</div>';
     if (!$('#styleDlg').open) $('#styleDlg').showModal();
   }
   $('#btnStyle').onclick = openStyle;
   $('#btnStyle2').onclick = function () { $('#menu').close(); openStyle(); };
   $('#styleBody').addEventListener('click', function (ev) {
+    if (ev.target.closest('#goUi')) { $('#styleDlg').close(); return openUi(); }
     var b = ev.target.closest('[data-style]'); if (!b) return; style = b.dataset.style; keep('fs_style', style); if (style !== 'off' && under) { map.removeLayer(under); under = null; } applyStyle(); watchTiles(); $('#styleDlg').close();
     if (style === 'off' && !FSOff.covers(centerPos())) return toast('인터넷 없는 지도는 칭다오만 있어요. 여기서는 기본 지도를 보여 드려요', 4000);
     toast(style === 'sat' && map.getZoom() > 14 ? '위성 사진은 가까이 보면 흐려요. 지도를 넓게 보세요' : '지도를 「' + STYLES[style].ko + '」(으)로 바꿨어요');
@@ -468,21 +481,34 @@
     var html = rows.map(function (e, i) {
       var it = e.it, c = FS.CATS[it.cat];
       L.marker([it.lat, it.lon], { icon: pinIcon(it, i > 15), title: koName(it) }).on('click', function () { showDetail(e); }).addTo(layer);
-      return '<li data-i="' + i + '"><div class="badge" style="background:' + c.color + '">' + c.icon + '</div><div class="li-main"><div class="li-name">' + (isFav(it) ? '★ ' : '') + nameHtml(it) + '</div>' +
+      return '<li data-i="' + i + '" style="--c:' + c.color + '"><div class="badge" style="background:' + c.color + '">' + c.icon + '</div><div class="li-main"><div class="li-name">' + (isFav(it) ? '★ ' : '') + nameHtml(it) + '</div>' +
         '<div class="li-why">' + feeTag(it) + e.why.filter(function (w) { return !/^무료|요금 모름/.test(w); }).map(function (w) { return '<span class="tag' + (/닫힘|엇갈림/.test(w) ? ' warn' : '') + '">' + esc(w) + '</span>'; }).join('') + '</div></div>' +
         '<div class="li-dist">' + FS.fmtDist(e.d) + '<small>' + FS.travelText(e.d) + '</small></div></li>';
     }).join('');
     tagRows = rows; drawTags();
     var rule = st.mode === 'rest' ? '<li class="rule">차 안에서 쉬기만 하세요. 공영주차장에서 텐트·취사·불 피우기는 과태료 30만~50만 원입니다. 텐트는 목록의 야영장에서 치세요. <button type="button" data-rule="1">차박 안전 보기</button></li>' : '';
     var al = alertBox(hgCc, p); if (al) rule = '<li class="rule ' + alertCls(hgCc, p) + '">' + al + '</li>' + rule;
-    $('#list').innerHTML = rule + (html || '<li><div class="li-main"><div class="li-name">' + (st.more ? '가까운 자료에는 없어서 더 받는 중입니다' : '조건에 맞는 곳이 없습니다') + '</div><div class="li-why">' + (st.cats.indexOf('toilet') >= 0 && W5.countryAt(p, airports) === 'CN' ? '중국은 공항·역·백화점 <b>건물 안 화장실</b>이 공개 지도에 거의 없어요. 건물에서 <b lang="zh-CN">卫生间</b> 또는 <b lang="zh-CN">洗手间</b> 표지를 찾으세요.<br>' : '') +
+    var one = FSUI.ui === 'ai' && rows.length ? '<li class="pickone"></li><li class="ideas"></li>' : '';
+    $('#list').innerHTML = rule + one + (html || '<li><div class="li-main"><div class="li-name">' + (st.more ? '가까운 자료에는 없어서 더 받는 중입니다' : '조건에 맞는 곳이 없습니다') + '</div><div class="li-why">' + (st.cats.indexOf('toilet') >= 0 && W5.countryAt(p, airports) === 'CN' ? '중국은 공항·역·백화점 <b>건물 안 화장실</b>이 공개 지도에 거의 없어요. 건물에서 <b lang="zh-CN">卫生间</b> 또는 <b lang="zh-CN">洗手间</b> 표지를 찾으세요.<br>' : '') +
       (st.flags.shelter ? '누구나 쓸 수 있는 쉼터만 나옵니다. 경로당처럼 회원이 쓰는 곳은 뺐어요. ' : '') +
       (Object.keys(st.flags).some(function (k) { return st.flags[k]; }) ? '위쪽 거르기(지금 열림·24시간 등)를 끄거나 ' : '') + '분류를 더 고르거나 지도를 옮겨 다시 찾아 보세요.</div></div></li>');
     if (st.lastQuery) $('#speed').textContent = { kr: '공공데이터', bundle: '지역 묶음', cache: '저장본', offline: '오프라인', live: '실시간' }[st.lastQuery.from] + ' · ' + (st.lastQuery.ms < 1000 ? st.lastQuery.ms + 'ms' : (st.lastQuery.ms / 1000).toFixed(1) + '초');
-    $('#list').onclick = function (ev) { if (ev.target.closest('[data-rule]')) return openToday('safe'); var li = ev.target.closest('li[data-i]'); if (li) showDetail(rows[+li.dataset.i]); };
+    if (one) drawOne(rows, 0);
+    $('#list').onclick = function (ev) { if (ev.target.closest('[data-rule]')) return openToday('safe');
+      var o = ev.target.closest('[data-one]'), idea = ev.target.closest('[data-idea]'); if (idea) { $('#q').value = idea.dataset.idea; return runQuery(idea.dataset.idea); }
+      if (o) { var n = +o.dataset.one; return o.dataset.next ? drawOne(rows, (n + 1) % rows.length) : showDetail(rows[n]); }
+      var li = ev.target.closest('li[data-i]'); if (li) showDetail(rows[+li.dataset.i]); };
     var nFree = rows.filter(function (e) { return e.it.fee === 'free'; }).length;
     $('#summary').textContent = (st.mode === 'rest' ? '쉼 세트 ' : st.mode !== 'basic' ? modeKo(st.mode) + ' · ' : '') + rows.length + '곳 · 무료 ' + nFree + (dropped ? ' · 조건 밖 ' + dropped : '') + ' · 반경 ' + FS.fmtDist(st.lastQuery ? st.lastQuery.radius : 0);
     if (fit) fitRows(rows, p);
+  }
+  /** 「AI 한 곳」 카드: 추천 순서를 그대로 쓰고 까닭과 모르는 점을 함께 보임. 휴대폰 안에서 계산 */
+  function drawOne(rows, n) {
+    var e = rows[n], it = e.it, why = e.why.filter(Boolean), dist = st.sort === 'dist', bad = why.filter(function (w) { return /닫힘|엇갈림|모름|확인/.test(w); }), good = why.filter(function (w) { return bad.indexOf(w) < 0; });
+    $('#list .pickone').innerHTML = '<p class="hi">' + (n ? (n + 1) + '번째로 ' + (dist ? '가까운 곳이에요' : '좋은 곳이에요') : dist ? '여기가 제일 가까워요' : rows.length > 1 ? rows.length + '곳을 견줘 보니 여기가 제일 좋아요' : '조건에 맞는 곳은 여기예요') + '</p><h2>' + nameHtml(it) + '</h2><p class="far">' + FS.CATS[it.cat].ko + ' · ' + FS.fmtDist(e.d) + ' · ' + FS.travelText(e.d) + '</p>' +
+      '<p class="why">' + feeTag(it) + (good.length ? ' ' + esc(good.join(' · ')) : '') + (bad.length ? '<br>⚠️ 가기 전에 보세요: ' + esc(bad.join(' · ')) : '') + '</p><div class="acts"><button type="button" data-one="' + n + '">여기로 가기</button>' + (rows.length > 1 ? '<button type="button" data-next="1" data-one="' + n + '">다른 곳</button>' : '') + '</div>';
+    $('#list .ideas').innerHTML = '<p>지금 시간에 많이 필요한 것</p><div>' + FSUI.ideas(nowAt(st.pos).getHours()).map(function (x) { return '<button type="button" data-idea="' + x[2] + '">' + x[0] + ' ' + x[1] + '</button>'; }).join('') + '</div>';
+    document.querySelectorAll('#list li[data-i]').forEach(function (li) { li.hidden = +li.dataset.i === n; });
   }
   function fitRows(rows, p) {
     if (rows.length) {

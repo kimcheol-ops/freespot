@@ -8,7 +8,9 @@
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="lib/leaflet.css">
-<link rel="stylesheet" href="style.css?v=0.14.1">
+<link rel="stylesheet" href="style.css?v=0.15.0">
+<link rel="stylesheet" href="ui.css?v=0.15.0">
+<script src="ui.js?v=0.15.0"></script>
 </head>
 <body>
 <header id="top">
@@ -53,6 +55,8 @@
 
 <dialog id="styleDlg" aria-labelledby="styleTitle"><h3 id="styleTitle">지도 스타일</h3><div id="styleBody"></div><form method="dialog"><button class="close">닫기</button></form></dialog>
 
+<dialog id="uiDlg" aria-labelledby="uiTitle"><h3 id="uiTitle">🎨 화면 꾸미기</h3><div id="uiBody"></div><form method="dialog"><button class="close">닫기</button></form></dialog>
+
 <dialog id="live" aria-labelledby="liveTitle">
   <h3 id="liveTitle">📺 실시간 영상 보는 곳</h3>
   <p class="small">기관이 직접 공개하는 영상입니다. 누르면 그 기관 화면이 열려요. 영상이라 데이터가 많이 들 수 있어요.</p>
@@ -88,7 +92,7 @@
 <dialog id="checkDlg" aria-labelledby="checkTitle"><h3 id="checkTitle">📋 현장 시험표</h3><div id="checkBody"></div><form method="dialog"><button class="close">닫기</button></form></dialog>
 <dialog id="menu">
   <h3>설정·자료</h3>
-  <div class="go2" style="margin:0;flex-wrap:wrap"><button id="btnMeCard" type="button">📍 내 위치 · 🚗 내 차</button><button id="btnCheck" type="button">📋 현장 시험표</button><button id="btnSend2" type="button">📤 위치·사진 보내기</button><button id="btnStyle2" type="button">🗺️ 지도 스타일</button><button id="btnRead" type="button">🔤 외국 글자 읽기</button><button id="btnPlace2" type="button">🌏 나라·도시</button></div>
+  <div class="go2" style="margin:0;flex-wrap:wrap"><button id="btnMeCard" type="button">📍 내 위치 · 🚗 내 차</button><button id="btnCheck" type="button">📋 현장 시험표</button><button id="btnSend2" type="button">📤 위치·사진 보내기</button><button id="btnUi" type="button">🎨 화면 꾸미기</button><button id="btnStyle2" type="button">🗺️ 지도 스타일</button><button id="btnRead" type="button">🔤 외국 글자 읽기</button><button id="btnPlace2" type="button">🌏 나라·도시</button></div>
   <h4>★ 즐겨찾기</h4>
   <ul id="favList" class="favs"></ul>
   <label><input type="checkbox" id="optStrict"> 무료만: '요금 모름'도 빼기</label>
@@ -114,14 +118,14 @@
 </dialog>
 
 <script src="lib/leaflet.js"></script>
-<script src="logic.js?v=0.14.1"></script>
-<script src="rest.js?v=0.14.1"></script>
-<script src="world.js?v=0.14.1"></script>
-<script src="trend.js?v=0.14.1"></script>
-<script src="sounddata.js?v=0.14.1"></script>
-<script src="hangul.js?v=0.14.1"></script>
-<script src="alert.js?v=0.14.1"></script>
-<script src="offmap.js?v=0.14.1"></script>
-<script src="app.js?v=0.14.1"></script>
+<script src="logic.js?v=0.15.0"></script>
+<script src="rest.js?v=0.15.0"></script>
+<script src="world.js?v=0.15.0"></script>
+<script src="trend.js?v=0.15.0"></script>
+<script src="sounddata.js?v=0.15.0"></script>
+<script src="hangul.js?v=0.15.0"></script>
+<script src="alert.js?v=0.15.0"></script>
+<script src="offmap.js?v=0.15.0"></script>
+<script src="app.js?v=0.15.0"></script>
 </body>
 </html>
