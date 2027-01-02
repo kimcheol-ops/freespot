@@ -168,3 +168,9 @@ a.chip{text-decoration:none}
 #sendPhoto img{display:block;max-width:100%;max-height:38vh;margin:6px auto;border-radius:12px}
 .saybig{font-family:"Noto Sans SC","Noto Sans CJK SC","Microsoft YaHei",system-ui,sans-serif;font-size:clamp(34px,11vw,60px);line-height:1.35;font-weight:700;margin:12px 0;word-break:break-all}
 .chk2{width:100%;border-collapse:collapse;font-size:15px}.chk2 td,.chk2 th{border-top:1px solid var(--line);padding:4px 2px;text-align:center}.chk2 td:first-child,.chk2 th:first-child{text-align:left}.chk2 button{width:52px;height:44px;border:1px solid var(--line);border-radius:10px;background:#fff;font-size:18px}
+/* v0.12 외국 이름 한글 */
+.org{font-weight:400;font-size:.78em;opacity:.72}
+.kotag span{display:block;width:max-content;margin:0 auto;padding:1px 5px;border-radius:6px;background:rgba(255,255,255,.93);color:#0f172a;font:600 11.5px/1.35 system-ui,"Malgun Gothic",sans-serif;white-space:nowrap;box-shadow:0 1px 2px rgba(0,0,0,.3);pointer-events:none}
+#readDlg textarea,#readDlg select{width:100%;box-sizing:border-box;font-size:17px;padding:10px;border:1px solid #94a3b8;border-radius:10px;margin:4px 0 10px;background:transparent;color:inherit}
+#readDlg select option{color:#0f172a;background:#fff}
+#readOut b{font-size:19px;word-break:keep-all}

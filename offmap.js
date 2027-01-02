@@ -60,16 +60,18 @@
     });
   }
   /** 이름: 조각마다 따로 그려도 이어지도록, 둘레까지 같은 차례로 놓아 보고 겹치는 낮은 순위를 뺌 */
+  var ko = true, live = [];
   function label(g, z, box, kx, ox, Y, size) {
     var pad = 260 / kx, put = [], L = names.filter(function (n) { var k = MARK[n[0]]; return z >= (n[4] ? 12 : k[3]) && z <= k[4] && n[1] > box[0] - pad && n[1] < box[2] + pad && n[2] > box[1] - pad && n[2] < box[3] + pad; });
     L.sort(function (a, b) { return (b[4] || 0) - (a[4] || 0) || RANK.indexOf(a[0]) - RANK.indexOf(b[0]) || a[1] - b[1] || a[2] - b[2]; });
     g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round';
     L.forEach(function (n) {
       var k = MARK[n[0]], t = (n[0] === 'S' ? 'Ⓜ ' : '') + (n[3].length > 16 ? n[3].slice(0, 15) + '…' : n[3]), px = n[4] ? 13 : k[0]; g.font = (n[4] ? 700 : k[1]) + ' ' + px + 'px "Noto Sans SC","Malgun Gothic","Microsoft YaHei",system-ui,sans-serif';
-      var x = ox + n[1] * kx, y = Y(n[2]), w = g.measureText(t).width / 2 + 5, h = px / 2 + 4;
+      var org = '', r = ko && root.FSHangul ? root.FSHangul.read(n[3], 'CN') : null; if (r) { if (n[0] !== 'R' && n[0] !== 'L') org = t; t = r.ko.length > 16 ? r.ko.slice(0, 15) + '…' : r.ko; if (n[0] === 'S') t = 'Ⓜ ' + t; } // 길은 한글만, 장소는 아래에 현지 글자도
+      var x = ox + n[1] * kx, y = Y(n[2]), w = g.measureText(t).width / 2 + 5, h = px / 2 + 4, f0 = g.font, f1 = f0.replace(/\d+px/, '10px'); if (org) { g.font = f1; w = Math.max(w, g.measureText(org).width / 2 + 5); g.font = f0; h += 6; }
       if (put.some(function (p) { return Math.abs(p[0] - x) < p[2] + w && Math.abs(p[1] - y) < p[3] + h; })) return; put.push([x, y, w, h]);
       if (x + w < 0 || x - w > size.x || y + h < 0 || y - h > size.y) return;
-      g.strokeStyle = 'rgba(255,255,255,.9)'; g.lineWidth = 3; g.strokeText(t, x, y); g.fillStyle = k[2]; g.fillText(t, x, y);
+      g.strokeStyle = 'rgba(255,255,255,.9)'; g.lineWidth = 3; g.fillStyle = k[2]; if (org) { g.strokeText(t, x, y - 6); g.fillText(t, x, y - 6); g.font = f1; g.strokeText(org, x, y + 7); g.fillText(org, x, y + 7); } else { g.strokeText(t, x, y); g.fillText(t, x, y); }
     });
   }
   function layer(opts) {
@@ -77,9 +79,11 @@
       var cv = document.createElement('canvas'), size = this.getTileSize(); cv.width = size.x; cv.height = size.y; cv.style.width = size.x + 'px'; cv.style.height = size.y + 'px';
       load().then(function () { return draw(cv, c, size); }).then(function () { done(null, cv); }, function (e) { done(e, cv); }); return cv;
     } });
-    return new T(Object.assign({ minZoom: 8, maxZoom: 19, className: 'offmap', attribution: '인터넷 없는 지도 · © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a>' }, opts || {}));
+    var t = new T(Object.assign({ minZoom: 8, maxZoom: 19, className: 'offmap', attribution: '인터넷 없는 지도 · © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a>' }, opts || {})); live = live.filter(function (x) { return x._map; }); live.push(t); return t;
   }
   /** 도시를 저장할 때 함께 담을 파일들 */
   function files() { return load().then(function () { return [DIR + 'index.json'].concat(['base', 'names'].concat(idx.cells).map(function (k) { return DIR + k + '.json?v=' + idx.date; })); }); }
-  root.FSOff = { layer: layer, covers: covers, files: files, load: load };
+  /** 이름을 한글로 쓸지 바꾸고 보이는 지도를 다시 그림 */
+  function hangul(on) { if (ko === !!on) return; ko = !!on; live.forEach(function (x) { if (x._map) x.redraw(); }); }
+  root.FSOff = { hangul: hangul, layer: layer, covers: covers, files: files, load: load };
 })(window);
