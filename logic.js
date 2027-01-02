@@ -854,7 +854,7 @@
     dedupe: dedupe, confidence: confidence, buildIndex: buildIndex, nearby: nearby, safety: safety,
     evaluate: evaluate, rank: rank, restCombos: restCombos, shouldRequery: shouldRequery, nextRadius: nextRadius, radiusForSpeed: radiusForSpeed, markFeeDoubt: markFeeDoubt,
     OVERPASS_ENDPOINTS: OVERPASS_ENDPOINTS, buildOverpassQuery: buildOverpassQuery, fetchWithFallback: fetchWithFallback,
-    version: '0.9.8', cityOf: cityOf, isNight: isNight, sunTimes: sunTimes, shelterNow: shelterNow, shelterMaybeShut: shelterMaybeShut, krHoliday: krHoliday, holidayShut: holidayShut, isCamp: isCamp, cellsIn: cellsIn, fieldStats: fieldStats, inGate: inGate, stationMaybeShut: stationMaybeShut, mergeReports: mergeReports, mapLink: mapLink, meText: meText, smsHref: smsHref
+    version: '0.9.9', cityOf: cityOf, isNight: isNight, sunTimes: sunTimes, shelterNow: shelterNow, shelterMaybeShut: shelterMaybeShut, krHoliday: krHoliday, holidayShut: holidayShut, isCamp: isCamp, cellsIn: cellsIn, fieldStats: fieldStats, inGate: inGate, stationMaybeShut: stationMaybeShut, mergeReports: mergeReports, mapLink: mapLink, meText: meText, smsHref: smsHref
   };
   root.FS = api;
   if (typeof module !== 'undefined') module.exports = api;

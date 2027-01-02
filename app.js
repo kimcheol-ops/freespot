@@ -720,7 +720,7 @@
   var PRESETS = ['근처 무료 화장실', '급해요', '근처 무료 주차', '차박 할 곳', '24시간 편의점', '근처 식수', '밤길 안심 화장실', '근처 캠핑장'];
   function geocode(place) {
     var key = place.toLowerCase();
-    return bundleIdx.then(function (list) { return FS.cityOf(place, list) || geocodeNet(place, key); });
+    return bundleIdx.then(function (list) { var c = FS.cityOf(place, list), cc = c ? '' : W5.countryOf(place); return c || (cc ? { cc: cc } : geocodeNet(place, key)); });
   }
   function geoTurn() { var w = Math.max(0, lastGeo + 1100 - Date.now()); lastGeo = Date.now() + w; return wait(w); } // 무료 주소 서버 예의: 한꺼번에 불려도 1초에 한 번씩 차례로
   function geocodeNet(place, key) {
@@ -729,6 +729,7 @@
       return fetch('https://nominatim.openstreetmap.org/search?format=json&limit=1&accept-language=ko&q=' + encodeURIComponent(place));
     }).then(function (r) { return r.json(); }).then(function (a) {
       if (!a.length) return null;
+      if (a[0].addresstype === 'country') return { far: true }; // 나라 한가운데로 가지 않게
       var p = { lat: +a[0].lat, lon: +a[0].lon }; geoCache[key] = p;
       var ks = Object.keys(geoCache); if (ks.length > 200) delete geoCache[ks[0]];
       keep('fs_geo', JSON.stringify(geoCache)); return p;
@@ -760,6 +761,8 @@
     geocode(place).then(function (p) {
       if (my !== st.seq) return;
       if (!p) { $('#sheet').classList.remove('loading'); render(); return toast('“' + place + '”을(를) 못 찾았어요. 지명을 바꿔 보세요'); }
+      if (p.far) { $('#sheet').classList.remove('loading'); render(); return toast('「' + place + '」은(는) 넓어서 못 찾아요. 도시 이름을 적어 주세요', 4000); }
+      if (p.cc) { $('#sheet').classList.remove('loading'); render(); plFind = { cats: cats, what: what }; return openPlace(p.cc); } // 나라 이름: 도시를 고르게 함
       st.follow = false; track = false; goTo(p, 15); toast(place + ' · ' + what); search(p);
     }).catch(function () { if (my !== st.seq) return; $('#sheet').classList.remove('loading'); render(); toast('지명 검색 서버가 응답하지 않습니다'); });
   }
@@ -876,23 +879,26 @@
       (b ? saved.indexOf(b.name) < 0 ? '<button type="button" data-keep="' + esc(b.name) + '">「' + esc(b.name) + '」 저장하기</button>' : '<p>「' + esc(b.name) + '」 저장돼 있어요 ✅</p>' : '<p class="small">위에서 도시를 고른 뒤 이 화면을 다시 열면 저장 단추가 나옵니다.</p>') +
       (saved.length ? '<div class="pick">' + saved.map(function (n) { return '<button type="button" class="chip" data-drop="' + esc(n) + '" aria-label="' + esc(n) + ' 저장 지우기">' + esc(n) + ' ✕</button>'; }).join('') + '</div>' : '') + '</div>';
   }
+  var plFind = null; // 나라 이름으로 찾다가 도시를 고르는 중이면 { cats, what }. 이때는 정해 둔 나라·도시를 바꾸지 않음
   function openPlace(cc) {
     cc = cc || set.cc || 'KR';
     bundleIdx.then(function (list) {
-      var cities = list.filter(function (b) { return (b.cc || 'KR') === cc; }).map(function (b) { return b.name; }).sort(), own = set.city && set.cc === cc && cities.indexOf(set.city) < 0 ? set.city : '';
+      var cities = list.filter(function (b) { return (b.cc || 'KR') === cc; }).map(function (b) { return b.name; }).sort(), own = !plFind && set.city && set.cc === cc && cities.indexOf(set.city) < 0 ? set.city : '';
       var names = Object.keys(W5.COUNTRIES).filter(function (k) { return k !== 'KR'; }).sort(function (a, b) { return W5.COUNTRIES[a].ko.localeCompare(W5.COUNTRIES[b].ko, 'ko'); });
-      $('#placeBody').innerHTML = '<p class="small">한 번 정해 두면 「자주 찾기」와 「요즘」에서 이 나라와 도시를 씁니다.</p><form id="placeForm" class="card"><label>나라<select id="plCc">' + ['KR'].concat(names).map(function (k) { return '<option value="' + k + '"' + (k === cc ? ' selected' : '') + '>' + W5.COUNTRIES[k].ko + '</option>'; }).join('') + '</select></label>' +
-        (cities.length ? '<span class="small">바로 열리는 도시</span><div class="pick">' + cities.map(function (n) { return '<button type="button" class="chip" data-city="' + esc(n) + '" aria-pressed="' + (set.cc === cc && set.city === n) + '">' + esc(n) + '</button>'; }).join('') + '</div>' : '<p class="small">이 나라는 미리 받아 둔 도시가 아직 없어요. 아래에 도시를 적으면 인터넷에서 찾습니다(첫 검색은 1분까지 걸릴 수 있어요).</p>') +
+      $('#placeBody').innerHTML = (plFind ? '<p><b>어느 도시에서 찾을까요?</b></p><p class="small">' + esc(plFind.what) + ' · 정해 둔 나라와 도시는 바뀌지 않아요.</p>' : '<p class="small">한 번 정해 두면 「자주 찾기」와 「요즘」에서 이 나라와 도시를 씁니다.</p>') + '<form id="placeForm" class="card"><label>나라<select id="plCc">' + ['KR'].concat(names).map(function (k) { return '<option value="' + k + '"' + (k === cc ? ' selected' : '') + '>' + W5.COUNTRIES[k].ko + '</option>'; }).join('') + '</select></label>' +
+        (cities.length ? '<span class="small">바로 열리는 도시</span><div class="pick">' + cities.map(function (n) { return '<button type="button" class="chip" data-city="' + esc(n) + '" aria-pressed="' + (!plFind && set.cc === cc && set.city === n) + '">' + esc(n) + '</button>'; }).join('') + '</div>' : '<p class="small">이 나라는 미리 받아 둔 도시가 아직 없어요. 아래에 도시를 적으면 인터넷에서 찾습니다(첫 검색은 1분까지 걸릴 수 있어요).</p>') +
         '<label>다른 도시 적기<input id="plCity" maxlength="40" value="' + esc(own) + '" placeholder="예: ' + (cc === 'KR' ? '정선' : '도시 이름') + '"></label>' +
-        '<label class="chk"><input type="checkbox" id="plStart"' + (set.start ? ' checked' : '') + '> 앱을 열 때 이곳부터 보기</label>' +
-        '<div class="row"><button type="submit">저장하고 보기</button>' + (set.city ? '<button type="button" class="sub" data-clear="1">정한 곳 지우기</button>' : '') + '</div></form>' + tripBox(list, cc);
+        (plFind ? '<div class="row"><button type="submit">찾기</button></div></form>' : '<label class="chk"><input type="checkbox" id="plStart"' + (set.start ? ' checked' : '') + '> 앱을 열 때 이곳부터 보기</label>' +
+        '<div class="row"><button type="submit">저장하고 보기</button>' + (set.city ? '<button type="button" class="sub" data-clear="1">정한 곳 지우기</button>' : '') + '</div></form>' + tripBox(list, cc));
       if (!$('#placeDlg').open) $('#placeDlg').showModal();
     });
   }
   $('#btnPlace').onclick = function () { openPlace(); };
   $('#btnPlace2').onclick = function () { $('#menu').close(); openPlace(); };
   $('#placeBody').addEventListener('change', function (ev) { if (ev.target.id === 'plCc') openPlace(ev.target.value); });
+  $('#placeDlg').addEventListener('close', function () { plFind = null; });
   function setPlace(city) {
+    if (plFind) { var f = plFind; plFind = null; $('#placeDlg').close(); return goFind(city, f.cats); }
     set.cc = $('#plCc').value; set.city = city; set.start = $('#plStart').checked; saveSet(); quickAt = 'set'; $('#placeDlg').close();
     goFind(city, st.mode === 'basic' ? st.cats : [], 'set');
   }
@@ -1147,8 +1153,10 @@
     function say(h) { if (my === td.seq && $('#trip')) { td.tripHtml = h; $('#trip').innerHTML = h; } }
     (from ? geocode(from) : Promise.resolve(st.pos || centerPos())).then(function (a) {
       if (!a) return say('<p>출발지 “' + esc(from) + '”을(를) 못 찾았습니다.</p>');
+      if (a.cc || a.far) return say('<p>출발지는 “' + esc(from) + '”처럼 나라 이름 말고 도시 이름을 적어 주세요.</p>');
       return Promise.all([geocode(to), getAirports()]).then(function (r) {
         var b = r[0]; if (!b) return say('<p>“' + esc(to) + '”을(를) 못 찾았습니다.</p>');
+        if (b.cc || b.far) return say('<p>“' + esc(to) + '”의 어느 도시로 갈지 적어 주세요. 위의 「나라별 도시 고르기」에서 골라도 됩니다.</p>');
         if (!r[1]) return say('<p>공항 자료를 받지 못했습니다. 잠시 뒤 다시 눌러 주세요.</p>');
         var t = W5.planTrip(a, b, r[1]); td.trip = { to: b, t: t };
         var land = t.land && t.to && !(W5.COUNTRIES[t.to] || {}).noDrive && t.d < 1500000;

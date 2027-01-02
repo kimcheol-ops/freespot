@@ -114,6 +114,10 @@
     CITIES.forEach(function (b) { if (Math.abs(b.lat - p.lat) > 0.2) return; var d = FS.haversine(p, b); if (d < bd && d <= (b.radius || 0) + 2000) { bd = d; cc = b.cc; } });
     return cc;
   }
+  /** 나라 이름만 적었으면 나라 코드, 아니면 빈칸. 「중국」을 지도에서 찾으면 나라 한가운데 시골로 가던 것을 막음 — v0.9.9 */
+  var CC_ALIAS = { 한국: 'KR', 우리나라: 'KR', 타이완: 'TW', 터키: 'TR', 몽고: 'MN', 타이: 'TH', 오스트레일리아: 'AU', 체코공화국: 'CZ', 미합중국: 'US', 아메리카: 'US', 사이판: 'MP', 그루지야: 'GE',
+    KOREA: 'KR', JAPAN: 'JP', CHINA: 'CN', TAIWAN: 'TW', VIETNAM: 'VN', THAILAND: 'TH', PHILIPPINES: 'PH', USA: 'US', FRANCE: 'FR', ITALY: 'IT', SPAIN: 'ES', GERMANY: 'DE', UK: 'GB', AUSTRALIA: 'AU', CANADA: 'CA' };
+  function countryOf(text) { var q = String(text || '').replace(/\s+/g, ''); return Object.keys(COUNTRIES).filter(function (k) { return COUNTRIES[k].ko === q; })[0] || (Object.prototype.hasOwnProperty.call(CC_ALIAS, q.toUpperCase()) ? CC_ALIAS[q.toUpperCase()] : ''); }
   function countryAt(p, airports) {
     if (FS.inKorea(p)) return 'KR';
     var own = cityCc(p); if (own) return own;
@@ -235,5 +239,5 @@
     return true;
   }
 
-  root.FSWorld = { COUNTRIES: COUNTRIES, PHRASES: PHRASES, PHRASE_KO: PHRASE_KO, FERRIES: FERRIES, PORT: PORT, countryAt: countryAt, setCities: setCities, localNow: localNow, airportsNear: airportsNear, landLinked: landLinked, planTrip: planTrip, hm: hm, applyLegs: applyLegs };
+  root.FSWorld = { COUNTRIES: COUNTRIES, PHRASES: PHRASES, PHRASE_KO: PHRASE_KO, FERRIES: FERRIES, PORT: PORT, countryAt: countryAt, countryOf: countryOf, setCities: setCities, localNow: localNow, airportsNear: airportsNear, landLinked: landLinked, planTrip: planTrip, hm: hm, applyLegs: applyLegs };
 })(typeof window !== 'undefined' ? window : this);
