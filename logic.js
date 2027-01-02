@@ -330,7 +330,7 @@
     return '';
   }
   /** 우리나라 공휴일(양력 고정 + 2026~2027 음력·대체공휴일). 해가 바뀌면 KR_HOLI 에 음력·대체공휴일을 더할 것 — v0.9.7 */
-  var KR_FIX = [101, 301, 505, 606, 815, 1003, 1009, 1225], KR_HOLI = { 2027: [206, 207, 208, 209, 513, 816, 914, 915, 916, 1004, 1011, 1227] };
+  var KR_FIX = [101, 301, 501, 505, 606, 717, 815, 1003, 1009, 1225], KR_HOLI = { 2027: [206, 207, 208, 209, 503, 513, 719, 816, 914, 915, 916, 1004, 1011, 1227] };
   function krHoliday(d) { var md = (d.getMonth() + 1) * 100 + d.getDate(); return KR_FIX.indexOf(md) >= 0 || (KR_HOLI[d.getFullYear()] || []).indexOf(md) >= 0; }
   /** 평일 시간만 적힌 국내 장소는 공휴일에 열었다고 말할 수 없음 */
   function holidayShut(it, when) { return /^Mo-Fr [^;]*$/.test(it.hours || '') && krHoliday(when) && inKorea(it) && isOpenAt(it.hours, when) === true; }
@@ -854,7 +854,7 @@
     dedupe: dedupe, confidence: confidence, buildIndex: buildIndex, nearby: nearby, safety: safety,
     evaluate: evaluate, rank: rank, restCombos: restCombos, shouldRequery: shouldRequery, nextRadius: nextRadius, radiusForSpeed: radiusForSpeed, markFeeDoubt: markFeeDoubt,
     OVERPASS_ENDPOINTS: OVERPASS_ENDPOINTS, buildOverpassQuery: buildOverpassQuery, fetchWithFallback: fetchWithFallback,
-    version: '0.9.7', cityOf: cityOf, isNight: isNight, sunTimes: sunTimes, shelterNow: shelterNow, shelterMaybeShut: shelterMaybeShut, krHoliday: krHoliday, holidayShut: holidayShut, isCamp: isCamp, cellsIn: cellsIn, fieldStats: fieldStats, inGate: inGate, stationMaybeShut: stationMaybeShut, mergeReports: mergeReports, mapLink: mapLink, meText: meText, smsHref: smsHref
+    version: '0.9.8', cityOf: cityOf, isNight: isNight, sunTimes: sunTimes, shelterNow: shelterNow, shelterMaybeShut: shelterMaybeShut, krHoliday: krHoliday, holidayShut: holidayShut, isCamp: isCamp, cellsIn: cellsIn, fieldStats: fieldStats, inGate: inGate, stationMaybeShut: stationMaybeShut, mergeReports: mergeReports, mapLink: mapLink, meText: meText, smsHref: smsHref
   };
   root.FS = api;
   if (typeof module !== 'undefined') module.exports = api;
