@@ -418,6 +418,16 @@
   }
   map.on('moveend', drawTags);
 
+  /** 외교부 여행경보 한 줄. all: 1단계와 경보 없음도 보임 */
+  function alertBox(cc, p, all) {
+    var a = FSAlert.at(cc, p); if (!a || a.rank < 2 && !all) return '';
+    if (a.unknown) return '⚠️ 이 나라의 여행경보는 앱에 없어요. <a target="_blank" rel="noopener" href="' + a.url + '">외교부에서 확인하세요</a>';
+    var ko = a.ko || (W5.COUNTRIES[cc] || {}).ko || '';
+    return (a.rank >= 3 ? '⛔ ' : a.rank >= 2 ? '⚠️ ' : 'ℹ️ ') + '<b>' + (a.lv ? '외교부 여행경보 ' + a.name : '외교부 여행경보 없음') + '</b> · ' + ko + (a.where ? ' ' + a.where : '') + (a.act ? '<br>' + a.act + '.' : '') + (a.more && (all || a.rank >= 2) ? ' ' + a.more : '') +
+      '<br><small>' + a.date + ' 기준' + (a.old ? '(오래됐어요)' : '') + ' · <a target="_blank" rel="noopener" href="' + a.url + '">지금 경보 확인</a></small>';
+  }
+  function alertCls(cc, p) { var a = FSAlert.at(cc, p); return 'alert' + (a && a.rank >= 3 ? ' red' : a && a.rank >= 2 ? ' amber' : ''); }
+
   function render(fit) {
     layer.clearLayers(); cctvLayer.clearLayers(); tagLayer.clearLayers(); tagRows = [];
     var p = st.pos; if (!p) return; hgCc = W5.countryAt(p, airports) || '';
@@ -446,6 +456,7 @@
     }).join('');
     tagRows = rows; drawTags();
     var rule = st.mode === 'rest' ? '<li class="rule">차 안에서 쉬기만 하세요. 공영주차장에서 텐트·취사·불 피우기는 과태료 30만~50만 원입니다. 텐트는 목록의 야영장에서 치세요. <button type="button" data-rule="1">차박 안전 보기</button></li>' : '';
+    var al = alertBox(hgCc, p); if (al) rule = '<li class="rule ' + alertCls(hgCc, p) + '">' + al + '</li>' + rule;
     $('#list').innerHTML = rule + (html || '<li><div class="li-main"><div class="li-name">' + (st.more ? '가까운 자료에는 없어서 더 받는 중입니다' : '조건에 맞는 곳이 없습니다') + '</div><div class="li-why">' + (st.cats.indexOf('toilet') >= 0 && W5.countryAt(p, airports) === 'CN' ? '중국은 공항·역·백화점 <b>건물 안 화장실</b>이 공개 지도에 거의 없어요. 건물에서 <b lang="zh-CN">卫生间</b> 또는 <b lang="zh-CN">洗手间</b> 표지를 찾으세요.<br>' : '') +
       (st.flags.shelter ? '누구나 쓸 수 있는 쉼터만 나옵니다. 경로당처럼 회원이 쓰는 곳은 뺐어요. ' : '') +
       (Object.keys(st.flags).some(function (k) { return st.flags[k]; }) ? '위쪽 거르기(지금 열림·24시간 등)를 끄거나 ' : '') + '분류를 더 고르거나 지도를 옮겨 다시 찾아 보세요.</div></div></li>');
@@ -985,7 +996,7 @@
     bundleIdx.then(function (list) {
       var cities = list.filter(function (b) { return (b.cc || 'KR') === cc; }).map(function (b) { return b.name; }).sort(), own = !plFind && set.city && set.cc === cc && cities.indexOf(set.city) < 0 ? set.city : '';
       var names = Object.keys(W5.COUNTRIES).filter(function (k) { return k !== 'KR'; }).sort(function (a, b) { return W5.COUNTRIES[a].ko.localeCompare(W5.COUNTRIES[b].ko, 'ko'); });
-      $('#placeBody').innerHTML = (plFind ? '<p><b>어느 도시에서 찾을까요?</b></p><p class="small">' + esc(plFind.what) + ' · 정해 둔 나라와 도시는 바뀌지 않아요.</p>' : '<p class="small">한 번 정해 두면 「자주 찾기」와 「요즘」에서 이 나라와 도시를 씁니다.</p>') + '<form id="placeForm" class="card"><label>나라<select id="plCc">' + ['KR'].concat(names).map(function (k) { return '<option value="' + k + '"' + (k === cc ? ' selected' : '') + '>' + W5.COUNTRIES[k].ko + '</option>'; }).join('') + '</select></label>' +
+      $('#placeBody').innerHTML = (plFind ? '<p><b>어느 도시에서 찾을까요?</b></p><p class="small">' + esc(plFind.what) + ' · 정해 둔 나라와 도시는 바뀌지 않아요.</p>' : '<p class="small">한 번 정해 두면 「자주 찾기」와 「요즘」에서 이 나라와 도시를 씁니다.</p>') + '<form id="placeForm" class="card"><label>나라<select id="plCc">' + ['KR'].concat(names).map(function (k) { return '<option value="' + k + '"' + (k === cc ? ' selected' : '') + '>' + W5.COUNTRIES[k].ko + '</option>'; }).join('') + '</select></label>' + (cc === 'KR' ? '' : '<p class="' + alertCls(cc) + '">' + alertBox(cc, null, true) + '</p>') +
         (cities.length ? '<span class="small">바로 열리는 도시</span><div class="pick">' + cities.map(function (n) { return '<button type="button" class="chip" data-city="' + esc(n) + '" aria-pressed="' + (!plFind && set.cc === cc && set.city === n) + '">' + esc(n) + '</button>'; }).join('') + '</div>' : '<p class="small">이 나라는 미리 받아 둔 도시가 아직 없어요. 아래에 도시를 적으면 인터넷에서 찾습니다(첫 검색은 1분까지 걸릴 수 있어요).</p>') +
         '<label>다른 도시 적기<input id="plCity" maxlength="40" value="' + esc(own) + '" placeholder="예: ' + (cc === 'KR' ? '정선' : '도시 이름') + '"></label>' +
         (plFind ? '<div class="row"><button type="submit">찾기</button></div></form>' : '<label class="chk"><input type="checkbox" id="plStart"' + (set.start ? ' checked' : '') + '> 앱을 열 때 이곳부터 보기</label>' +
@@ -1308,11 +1319,12 @@
     h += '</ul>';
     var c = W5.COUNTRIES[t.to];
     if (c && t.to !== 'KR') {
-      h += '<h4>' + c.ko + '에서 알아 둘 것</h4><dl class="kv"><dt>운전</dt><dd>' + c.lic + ' · 차는 ' + c.side + '으로 다님' + (c.licNote ? '. ' + c.licNote : '') + '</dd><dt>긴급전화</dt><dd>' + c.tel.map(function (x) { return x[0] + ' <a href="tel:' + x[1] + '">' + x[1] + '</a>'; }).join(' · ') + '</dd>' +
+      h += '<p class="' + alertCls(t.to, td.trip && td.trip.to) + '">' + alertBox(t.to, td.trip && td.trip.to, true) + '</p><h4>' + c.ko + '에서 알아 둘 것</h4><dl class="kv"><dt>운전</dt><dd>' + c.lic + ' · 차는 ' + c.side + '으로 다님' + (c.licNote ? '. ' + c.licNote : '') + '</dd><dt>긴급전화</dt><dd>' + c.tel.map(function (x) { return x[0] + ' <a href="tel:' + x[1] + '">' + x[1] + '</a>'; }).join(' · ') + '</dd>' +
         (rates && rates[c.cur] ? '<dt>환율</dt><dd>1만 원 ≈ ' + (rates[c.cur] * 10000).toLocaleString('ko-KR', { maximumFractionDigits: rates[c.cur] * 10000 < 100 ? 1 : 0 }) + ' ' + c.cur + ' <a class="small" target="_blank" rel="noopener" href="https://www.exchangerate-api.com">Rates By Exchange Rate API</a></dd>' : '') + '</dl>' + (c.note ? '<p class="small">' + c.note + '</p>' : '') +
         phraseBox(c, t.to) +
         '<p class="small">면허와 긴급번호는 떠나기 전 <a target="_blank" rel="noopener" href="https://www.0404.go.kr">외교부 해외안전여행</a>에서 다시 확인하세요. 영사콜센터 <a href="tel:+82232100404">+82-2-3210-0404</a></p>';
     }
+    if (!c && t.to && t.to !== 'KR') h += '<p class="' + alertCls(t.to) + '">' + alertBox(t.to, null, true) + '</p>';
     return h + '<div class="go2"><button type="button" data-do="goto">' + esc(name) + ' 주변 화장실·쉴 곳 보기</button></div>';
   }
   /** 현지 사람에게 보여 주는 말. 누르면 화면 가득 크게 보임(인터넷 없이도 됨) */
@@ -1356,7 +1368,7 @@
     if (!kr && !airports) getAirports().then(function (a) { if (a && td.tab === 'safe' && $('#today').open) drawSafe(); });
     $('#todayBody').innerHTML = '<h4>급할 때</h4><div class="go">' + (kr
       ? '<a href="tel:119">119 구조·구급</a><a href="tel:112">112 경찰</a><a href="tel:1330">1330 여행 안내</a><a href="tel:109">109 마음 상담</a>'
-      : (cc ? cc.tel.map(function (x) { return '<a href="tel:' + x[1] + '">' + x[1] + ' ' + x[0] + '</a>'; }).join('') : '') + '<a href="tel:+82232100404">영사콜센터</a>') + '</div>' + (kr ? '' : '<p class="small">' + (cc ? cc.ko + ' 번호로 보여 드립니다. ' : '') + '나라마다 긴급번호가 다르니 도착하면 먼저 확인하세요.</p>' + (cc ? phraseBox(cc, W5.countryAt(here, airports)) : '')) +
+      : (cc ? cc.tel.map(function (x) { return '<a href="tel:' + x[1] + '">' + x[1] + ' ' + x[0] + '</a>'; }).join('') : '') + '<a href="tel:+82232100404">영사콜센터</a>') + '</div>' + (kr ? '' : '<p class="' + alertCls(W5.countryAt(here, airports), here) + '">' + alertBox(W5.countryAt(here, airports), here, true) + '</p>') + (kr ? '' : '<p class="small">' + (cc ? cc.ko + ' 번호로 보여 드립니다. ' : '') + '나라마다 긴급번호가 다르니 도착하면 먼저 확인하세요.</p>' + (cc ? phraseBox(cc, W5.countryAt(here, airports)) : '')) +
       '<h4>믿는 사람에게 알리기</h4><p class="small">지금 위치와 연락할 시각을 담은 글을 만듭니다. 보낼 사람은 직접 고릅니다.</p><div class="row"><select id="sfHour" aria-label="연락할 시각">' +
       [1, 2, 3, 6, 12].map(function (h) { return '<option value="' + h + '">' + h + '시간 뒤까지 연락할게요</option>'; }).join('') + '</select><button type="button" data-do="tell">글 만들기</button></div>' +
       '<h4>차에서 쉴 때' + (kr ? '' : '(한국 기준)') + '</h4><ul class="tips"><li>공영주차장에서는 텐트·취사·불 피우기를 하지 마세요. 과태료가 1차 30만, 2차 40만, 3차부터 50만 원입니다.</li>' +

@@ -174,3 +174,8 @@ a.chip{text-decoration:none}
 #readDlg textarea,#readDlg select{width:100%;box-sizing:border-box;font-size:17px;padding:10px;border:1px solid #94a3b8;border-radius:10px;margin:4px 0 10px;background:transparent;color:inherit}
 #readDlg select option{color:#0f172a;background:#fff}
 #readOut b{font-size:19px;word-break:keep-all}
+/* v0.13 여행경보 */
+p.alert{padding:10px 12px;border-radius:10px;font-size:14px;line-height:1.5;background:#e0f2fe;color:#0c4a6e;margin:8px 0}
+p.alert.amber,#list li.rule.amber{background:#fef3c7;color:#78350f}
+p.alert.red,#list li.rule.red{background:#fee2e2;color:#7f1d1d}
+.alert a{color:inherit;font-weight:700}
