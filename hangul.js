@@ -220,5 +220,19 @@
     t = ' ' + String(t || '').normalize('NFC').toLowerCase().replace(/[’`]/g, "'").replace(/[\s.,!?:;()\-]+/g, ' ') + ' ';
     var k = SKEY.filter(function (x) { return /[\u0e00-\u0e7f]/.test(x) ? t.indexOf(x) >= 0 : t.indexOf(' ' + x + ' ') >= 0; })[0]; return k ? SIGN[k] : '';
   }
-  root.FSHangul = { sign: sign, read: read, LANG: LANG };
+  /** 비슷하게 적은 한글을 같게 봄: 타이동=타이둥, 샤오위샨=샤오위산, 난징로=난징루 */
+  function loose(t) {
+    return Array.from(String(t || '').toLowerCase().replace(/[\s·.\-()（）,'’]+/g, '').replace(/로$/, '루')).map(function (c) {
+      var n = c.charCodeAt(0) - 0xAC00; if (n < 0 || n > 11171) return c;
+      var a = CHO[Math.floor(n / 588)], v = JUNG[Math.floor(n % 588 / 28)], j = n % 28;
+      a = { 'ㄲ': 'ㄱ', 'ㄸ': 'ㄷ', 'ㅃ': 'ㅂ', 'ㅆ': 'ㅅ', 'ㅉ': 'ㅈ' }[a] || a; v = { 'ㅑ': 'ㅏ', 'ㅕ': 'ㅓ', 'ㅛ': 'ㅗ', 'ㅠ': 'ㅜ', 'ㅖ': 'ㅔ', 'ㅐ': 'ㅔ', 'ㅒ': 'ㅔ' }[v] || v; if (v === 'ㅗ' && JONG[j] === 'ㅇ') v = 'ㅜ';
+      return String.fromCharCode(0xAC00 + CHO.indexOf(a) * 588 + JUNG.indexOf(v) * 28 + j);
+    }).join('');
+  }
+  /** 찾는 말이 이 이름과 얼마나 맞는가: 3 같음 · 2 앞부분 · 1 들어 있음 · 0 아님. q 는 loose() 를 거친 것 */
+  function match(q, name, cc, en) {
+    var h = read(name, cc, en), best = 0; if (!q) return 0;
+    [name, h && h.ko, h && h.say].forEach(function (x) { if (!x) return; var n = loose(x), i = n.indexOf(q); best = Math.max(best, n === q ? 3 : i === 0 ? 2 : i > 0 ? 1 : 0); }); return best;
+  }
+  root.FSHangul = { loose: loose, match: match, sign: sign, read: read, LANG: LANG };
 })(window);

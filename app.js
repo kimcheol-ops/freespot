@@ -252,7 +252,7 @@
       if (!b) { b = ok.filter(function (x) { return FS.haversine(p, x) <= x.radius * 0.9; })[0]; partial = true; }
       if (!b) return null;
       var job = bundleCache[b.name] || (bundleCache[b.name] = fetch('bundles/' + encodeURIComponent(b.name) + '.json?v=' + b.date + '-' + b.count).then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); }));
-      return job.then(function (j) { return { j: j, partial: partial }; }, function () { delete bundleCache[b.name]; return null; });
+      return job.then(function (j) { j.cc = b.cc || 'KR'; return { j: j, partial: partial }; }, function () { delete bundleCache[b.name]; return null; });
     });
   }
   function wait(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
@@ -795,15 +795,23 @@
     var key = place.toLowerCase();
     var two = W5.twoPlaces(place), known = W5.placeOf(place);
     if (two) return Promise.resolve({ ask: two }); if (known) return Promise.resolve({ lat: known.lat, lon: known.lon });
-    return bundleIdx.then(function (list) { var c = FS.cityOf(place, list), cc = c ? '' : W5.countryOf(place); return c || (cc ? { cc: cc } : geocodeNet(place, key)); });
+    return bundleIdx.then(function (list) { var c = FS.cityOf(place, list), cc = c ? '' : W5.countryOf(place); if (c || cc) return c || { cc: cc };
+      var qd = FSOff.covers(centerPos()) || /^\s*(중국\s*)?(칭다오|칭따오|청도)(시)?\s+\S/.test(place); // 칭다오에서는 넣어 둔 이름부터(한글로 적어도 됨)
+      return (qd ? FSOff.find(place, centerPos()).catch(function () { return []; }) : Promise.resolve([])).then(function (a) { return a[0] && a[0].s > 1 ? a[0] : geocodeNet(place, key); }); });
   }
   function geoTurn() { var w = Math.max(0, lastGeo + 1100 - Date.now()); lastGeo = Date.now() + w; return wait(w); } // 무료 주소 서버 예의: 한꺼번에 불려도 1초에 한 번씩 차례로
   /** 인터넷이 없거나 지명 서버가 모를 때: 이번에 연 지역 묶음 안의 장소 이름에서 찾음 */
   function inBundles(place) {
     var q = place.toLowerCase().replace(/\s+/g, ''); if (q.length < 2) return Promise.resolve(null);
     return Promise.all(Object.keys(bundleCache).map(function (k) { return bundleCache[k].catch(function () { return null; }); })).then(function (a) {
-      var hit = null; a.forEach(function (j) { if (j) j.elements.forEach(function (e) { var g = e.tags || {}, c = e.lat != null ? e : e.center; if (!hit && c && [g.name, g['name:ko'], g['name:en']].some(function (n) { return n && n.toLowerCase().replace(/\s+/g, '').indexOf(q) >= 0; })) hit = { lat: c.lat, lon: c.lon }; }); });
-      return hit;
+      var hit = null, here = centerPos(), lq = FSHangul.loose(place); // 가장 잘 맞고 가까운 곳. 외국 이름은 한글로 읽은 것과도 견줌
+      a.forEach(function (j) { if (j) j.elements.forEach(function (e) {
+        var g = e.tags || {}, c = e.lat != null ? e : e.center; if (!c || !g.name && !g['name:ko'] && !g['name:en']) return;
+        var s = [g.name, g['name:ko'], g['name:en']].some(function (n) { return n && n.toLowerCase().replace(/\s+/g, '').indexOf(q) >= 0; }) ? 2.5 : 0;
+        if (g.name && j.cc && j.cc !== 'KR') s = Math.max(s, FSHangul.match(lq, g.name, j.cc, g['name:en']));
+        if (!s) return; var d = FS.haversine(here, c); if (!hit || s > hit.s || s === hit.s && d < hit.d) hit = { lat: c.lat, lon: c.lon, s: s, d: d, org: g.name };
+      }); });
+      return hit || (FSOff.covers(here) ? FSOff.find(place, here).then(function (x) { return x[0] || null; }, function () { return null; }) : null);
     });
   }
   function geocodeNet(place, key) {
@@ -850,7 +858,7 @@
       if (p.ask) { $('#sheet').classList.remove('loading'); render(); return askPlace(place, p.ask, cats); }
       if (p.far) { $('#sheet').classList.remove('loading'); render(); return toast('「' + place + '」은(는) 넓어서 못 찾아요. 도시 이름을 적어 주세요', 4000); }
       if (p.cc) { $('#sheet').classList.remove('loading'); render(); plFind = { cats: cats, what: what }; return openPlace(p.cc); } // 나라 이름: 도시를 고르게 함
-      st.follow = false; track = false; goTo(p, 15); toast(place + ' · ' + what); search(p);
+      st.follow = false; track = false; goTo(p, 15); toast(place + (p.org && p.org !== place ? ' ' + p.org : '') + ' · ' + what); search(p);
     }).catch(function () { if (my === st.seq) lost(navigator.onLine ? '지금은 못 찾아요' : '인터넷이 없어 못 찾아요', navigator.onLine ? '지명 서버가 답하지 않아요. 잠시 뒤 다시 해 보세요' : '도시 이름이나 「칭다오 잔교」 같은 이름은 인터넷 없이도 찾을 수 있어요'); });
     // 못 찾았는데 앞의 목록만 남아 새 결과처럼 보이던 것을 막음
     function lost(a, b) { $('#sheet').classList.remove('loading'); render(); $('#summary').textContent = '“' + place + '” ' + a + (st.pos ? ' · 아래는 앞서 찾은 곳이에요' : ''); toast(b, 4000); }
@@ -891,9 +899,18 @@
   }
   function hideSuggest() { $('#suggest').hidden = true; }
   $('#q').addEventListener('focus', showSuggest);
-  $('#q').addEventListener('input', function () { if (!$('#q').value) showSuggest(); else hideSuggest(); });
+  var sugN = 0;
+  $('#q').addEventListener('input', function () {
+    var v = $('#q').value.trim(), my = ++sugN; if (!v) return showSuggest(); hideSuggest();
+    if (v.length < 2 || !FSOff.covers(centerPos())) return; // 칭다오를 보는 동안 적는 대로 비슷한 이름을 보여 줌
+    setTimeout(function () { if (my !== sugN) return; FSOff.find(FS.parseQuery(v).place || '', centerPos(), 5).then(function (a) {
+      if (my !== sugN || !a.length || document.activeElement !== $('#q')) return;
+      $('#suggest').innerHTML = a.map(function (x) { return '<button type="button" data-at="' + x.lat.toFixed(6) + ',' + x.lon.toFixed(6) + '" data-n="' + esc(x.ko) + '">📍 ' + esc(x.ko) + (x.org !== x.ko ? ' <small class="org">' + esc(x.org) + '</small>' : '') + '</button>'; }).join(''); $('#suggest').hidden = false;
+    }, function () { }); }, 250);
+  });
   $('#suggest').addEventListener('mousedown', function (ev) { ev.preventDefault(); }); // 누르는 동안 입력칸 포커스 유지
-  $('#suggest').addEventListener('click', function (ev) { var b = ev.target.closest('[data-q]'); if (b) { $('#q').value = b.dataset.q; runQuery(b.dataset.q); } });
+  $('#suggest').addEventListener('click', function (ev) { var g = ev.target.closest('[data-at]'); if (g) { var xy = g.dataset.at.split(','), pt = { lat: +xy[0], lon: +xy[1] }; sugN++; hideSuggest(); $('#q').value = g.dataset.n; $('#q').blur(); st.follow = track = false; goTo(pt, 16); return search(pt); }
+    var b = ev.target.closest('[data-q]'); if (b) { $('#q').value = b.dataset.q; runQuery(b.dataset.q); } });
   $('#q').addEventListener('blur', function () { setTimeout(hideSuggest, 150); });
 
   // ── v0.6.6 아래쪽 큰 단추 ──

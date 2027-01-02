@@ -85,5 +85,14 @@
   function files() { return load().then(function () { return [DIR + 'index.json'].concat(['base', 'names'].concat(idx.cells).map(function (k) { return DIR + k + '.json?v=' + idx.date; })); }); }
   /** 이름을 한글로 쓸지 바꾸고 보이는 지도를 다시 그림 */
   function hangul(on) { if (ko === !!on) return; ko = !!on; live.forEach(function (x) { if (x._map) x.redraw(); }); }
-  root.FSOff = { hangul: hangul, layer: layer, covers: covers, files: files, load: load };
+  /** 넣어 둔 칭다오 이름 9천여 개에서 한글·한자로 찾기(인터넷 없이). 가까운 것부터 [{ lat, lon, ko, org, s }] */
+  function find(text, near, max) {
+    return load().then(function () {
+      var q = root.FSHangul.loose(String(text || '').replace(/^\s*(중국\s*)?(칭다오|칭따오|청도)(시)?\s+/, '')), seen = {}; if (q.length < 2) return [];
+      return names.map(function (n) { var s = root.FSHangul.match(q, n[3], 'CN'); return s && { s: s, lat: idx.s + n[2] / idx.sc, lon: idx.w + n[1] / idx.sc, org: n[3], k: n[0] }; }).filter(Boolean)
+        .map(function (x) { x.d = near ? Math.hypot((x.lat - near.lat) * 111, (x.lon - near.lon) * 90) : 0; var h = root.FSHangul.read(x.org, 'CN'); x.ko = h ? h.ko : x.org; return x; })
+        .sort(function (a, b) { return b.s - a.s || (a.k === 'R') - (b.k === 'R') || a.d - b.d; }).filter(function (x) { if (seen[x.org]) return false; return seen[x.org] = 1; }).slice(0, max || 1);
+    });
+  }
+  root.FSOff = { find: find, hangul: hangul, layer: layer, covers: covers, files: files, load: load };
 })(window);
