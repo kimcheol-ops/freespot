@@ -121,7 +121,7 @@
     ['팔대관', '八大关', 36.05379, 120.3456, '*팔대관 바다관 八大关'], ['소청도', '小青岛', 36.0528, 120.3187, '샤오칭다오 등대 小青岛'], ['신호산 공원', '信号山公园', 36.06633, 120.3264, '신호산 신호산공원 信号山公园'], ['천주교당', '圣弥爱尔大教堂', 36.06801, 120.3156, '천주교당 성당 성미카엘성당 대성당 天主教堂'],
     ['소어산 공원', '小鱼山公园', 36.05866, 120.3312, '*소어산 소어산공원 小鱼山公园'], ['제1해수욕장', '第一海水浴场', 36.0566, 120.3372, '제1해수욕장 1해수욕장 해수욕장 第一海水浴场'], ['제2해수욕장', '第二海水浴场', 36.04994, 120.3467, '제2해수욕장 2해수욕장 第二海水浴场'],
     ['스라오런 해수욕장', '石老人海水浴场', 36.09064, 120.4633, '*스라오런 *석노인 석노인해수욕장 스라오런해수욕장 石老人'], ['라오산 타이칭궁', '太清宫', 36.1402, 120.6718, '*타이칭궁 *태청궁 타이칭 태청 太清宫'], ['라오산', '崂山风景区', 36.1402, 120.6718, '*라오산 *노산 라오산풍경구 崂山'],
-    ['올림픽 요트센터', '青岛奥帆中心', 36.05314, 120.3855, '올림픽요트센터 요트센터 올림픽공원 요트경기장 奥帆中心'], ['중산공원', '中山公园', 36.06626, 120.3479, '중산공원 中山公园'], ['타이둥 보행가', '台东步行街', 36.08319, 120.3463, '타이둥 타이동 태동 타이둥야시장 타이동야시장 야시장 台东步行街'],
+    ['올림픽 요트센터', '青岛奥帆中心', 36.0557, 120.3911, '올림픽요트센터 요트센터 올림픽공원 요트경기장 奥帆中心'], ['중산공원', '中山公园', 36.06626, 120.3479, '중산공원 中山公园'], ['타이둥 보행가', '台东步行街', 36.08319, 120.3463, '타이둥 타이동 태동 타이둥야시장 타이동야시장 야시장 台东步行街'],
     ['해저세계', '青岛海底世界', 36.05691, 120.3308, '해저세계 수족관 아쿠아리움 青岛海底世界'], ['금사탄 해수욕장', '金沙滩', 35.9585, 120.2402, '*금사탄 *진사탄 황금해변 金沙滩'], ['피차이위안', '劈柴院', 36.07104, 120.313, '*피차이위안 벽시원 먹자골목 꼬치거리 劈柴院'], ['독일총독부 옛 관저', '青岛德国总督楼旧址', 36.06475, 120.3279, '영빈관 독일총독부 총독관저 迎宾馆']
   ].map(function (x) { return { ko: x[0], zh: x[1], lat: x[2], lon: x[3], cc: 'CN', keys: x[4].split(' ') }; });
   /** 이름표에서 찾기. 「칭다오 …」로 적거나, 다른 곳과 헷갈리지 않는 이름(*)과 현지 글자는 그대로 */
@@ -130,6 +130,8 @@
     if (!r) return null; if (!m && /^青岛.+/.test(q)) m = [0], r = q;
     return PLACES.filter(function (p) { return p.keys.some(function (k) { return k.replace('*', '') === r && (m || k[0] === '*' || /[\u4e00-\u9fff]/.test(k)) || m && p.zh === '青岛' + r; }) || p.ko.length > 5 && p.ko.replace(/[\s·]+/g, '') === r; })[0] || null;
   }
+  /** 1.5km 안에서 가장 가까운 이름표 명소 */
+  function nearPlace(p) { var b = null, m = 1500; PLACES.forEach(function (x) { var d = Math.hypot((x.lat - p.lat) * 111000, (x.lon - p.lon) * 111000 * Math.cos(p.lat * Math.PI / 180)); if (d < m && x.zh !== p.name) { m = d; b = x; } }); return b; }
   /** 우리나라에도 중국에도 있는 이름: 어느 쪽인지 물음 */
   function twoPlaces(text) {
     var q = String(text || '').replace(/\s+/g, '');
@@ -266,5 +268,5 @@
     return true;
   }
 
-  root.FSWorld = { COUNTRIES: COUNTRIES, PHRASES: PHRASES, PHRASE_KO: PHRASE_KO, FERRIES: FERRIES, PORT: PORT, countryAt: countryAt, countryOf: countryOf, PLACES: PLACES, placeOf: placeOf, twoPlaces: twoPlaces, MORE: MORE, setCities: setCities, localNow: localNow, airportsNear: airportsNear, landLinked: landLinked, planTrip: planTrip, hm: hm, applyLegs: applyLegs };
+  root.FSWorld = { COUNTRIES: COUNTRIES, PHRASES: PHRASES, PHRASE_KO: PHRASE_KO, FERRIES: FERRIES, PORT: PORT, countryAt: countryAt, countryOf: countryOf, PLACES: PLACES, placeOf: placeOf, nearPlace: nearPlace, twoPlaces: twoPlaces, MORE: MORE, setCities: setCities, localNow: localNow, airportsNear: airportsNear, landLinked: landLinked, planTrip: planTrip, hm: hm, applyLegs: applyLegs };
 })(typeof window !== 'undefined' ? window : this);

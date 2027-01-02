@@ -265,8 +265,8 @@
     var my = st.seq; // 새 검색이 시작됐으면 안내 문구를 덮어쓰지도, 다시 시도하지도 않음
     var q = FS.buildOverpassQuery(p, R, cats.concat(['cctv']));
     var opts = { timeout: 45000, hedgeMs: 12000, startIndex: st.endpointStart };
-    return FS.fetchHedged(FS.OVERPASS_ENDPOINTS, q, fetcher, opts)
-      .catch(function (e) { if (my !== st.seq) throw e; if (!quiet) $('#summary').textContent = '지도 서버가 바빠 8초 뒤 한 번 더 시도합니다…'; return wait(8000).then(function () { return FS.fetchHedged(FS.OVERPASS_ENDPOINTS, q, fetcher, opts); }); })
+    return (navigator.onLine ? FS.fetchHedged(FS.OVERPASS_ENDPOINTS, q, fetcher, opts) : Promise.reject(new Error('offline'))) // 인터넷이 없으면 기다리지 않고 저장본으로
+      .catch(function (e) { if (my !== st.seq || !navigator.onLine) throw e; if (!quiet) $('#summary').textContent = '지도 서버가 바빠 8초 뒤 한 번 더 시도합니다…'; return wait(8000).then(function () { return FS.fetchHedged(FS.OVERPASS_ENDPOINTS, q, fetcher, opts); }); })
       .then(function (r) {
         st.endpointStart = Math.max(0, FS.OVERPASS_ENDPOINTS.indexOf(r.url)); // 잘 되던 서버부터
         cachePut({ lat: p.lat, lon: p.lon, R: R, cats: cats.slice(), t: Date.now(), els: r.json.elements });
@@ -343,9 +343,11 @@
     }).catch(function (e) {
       if (e === 'stale' || my !== st.seq) return;
       if (!(e instanceof Error && e.message === 'offline')) console.error(e); // 프로그램 오류가 「서버가 바빠요」로 숨지 않게
-      $('#summary').textContent = '자료를 못 받았습니다. 잠시 뒤 다시 해 주세요.';
-      if (!st.items.length) $('#list').innerHTML = '<li><div class="li-main"><div class="li-name">지도 자료 서버가 바빠요</div><div class="li-why">잠시 뒤 같은 단추를 다시 눌러 주세요</div></div></li>';
-      toast('지도 자료 서버가 응답하지 않습니다 (모든 예비 서버 실패)', 4000);
+      var off = !navigator.onLine, far = st.lastQuery && FS.haversine(st.lastQuery.pos, p) > 1000; // 멀리 옮겼으면 앞 동네 목록을 남기지 않음
+      if (far) { st.items = []; st.lastQuery = null; render(); }
+      $('#summary').textContent = off ? '인터넷이 없어요 · 이곳 자료는 아직 휴대폰에 없어요' : '자료를 못 받았습니다. 잠시 뒤 다시 해 주세요.';
+      if (!st.items.length) $('#list').innerHTML = '<li><div class="li-main"><div class="li-name">' + (off ? '이곳 자료가 휴대폰에 없어요' : '지도 자료 서버가 바빠요') + '</div><div class="li-why">' + (off ? '인터넷이 될 때 한 번 찾아 두면 다음에는 그냥 볼 수 있어요' : '잠시 뒤 같은 단추를 다시 눌러 주세요') + '</div></div></li>';
+      toast(off ? '인터넷이 없어 새 자료를 받지 못해요' : '지도 자료 서버가 응답하지 않습니다 (모든 예비 서버 실패)', 4000);
     }).then(function () { if (my === st.seq) $('#sheet').classList.remove('loading'); });
   }
 
@@ -395,7 +397,7 @@
         '<div class="li-dist">' + FS.fmtDist(e.d) + '<small>' + FS.travelText(e.d) + '</small></div></li>';
     }).join('');
     var rule = st.mode === 'rest' ? '<li class="rule">차 안에서 쉬기만 하세요. 공영주차장에서 텐트·취사·불 피우기는 과태료 30만~50만 원입니다. 텐트는 목록의 야영장에서 치세요. <button type="button" data-rule="1">차박 안전 보기</button></li>' : '';
-    $('#list').innerHTML = rule + (html || '<li><div class="li-main"><div class="li-name">' + (st.more ? '가까운 자료에는 없어서 더 받는 중입니다' : '조건에 맞는 곳이 없습니다') + '</div><div class="li-why">' +
+    $('#list').innerHTML = rule + (html || '<li><div class="li-main"><div class="li-name">' + (st.more ? '가까운 자료에는 없어서 더 받는 중입니다' : '조건에 맞는 곳이 없습니다') + '</div><div class="li-why">' + (st.cats.indexOf('toilet') >= 0 && W5.countryAt(p, airports) === 'CN' ? '중국은 공항·역·백화점 <b>건물 안 화장실</b>이 공개 지도에 거의 없어요. 건물에서 <b lang="zh-CN">卫生间</b> 또는 <b lang="zh-CN">洗手间</b> 표지를 찾으세요.<br>' : '') +
       (st.flags.shelter ? '누구나 쓸 수 있는 쉼터만 나옵니다. 경로당처럼 회원이 쓰는 곳은 뺐어요. ' : '') +
       (Object.keys(st.flags).some(function (k) { return st.flags[k]; }) ? '위쪽 거르기(지금 열림·24시간 등)를 끄거나 ' : '') + '분류를 더 고르거나 지도를 옮겨 다시 찾아 보세요.</div></div></li>');
     if (st.lastQuery) $('#speed').textContent = { kr: '공공데이터', bundle: '지역 묶음', cache: '저장본', offline: '오프라인', live: '실시간' }[st.lastQuery.from] + ' · ' + (st.lastQuery.ms < 1000 ? st.lastQuery.ms + 'ms' : (st.lastQuery.ms / 1000).toFixed(1) + '초');
@@ -463,11 +465,11 @@
     if (flags.length) kv.push(['편의', flags.join(', ')]);
     var combo = e.toilet ? '<p class="combo">🚻 화장실 ' + FS.fmtDist(e.toilet.d) + ' · ' + esc(title(e.toilet.it)) + (e.store ? '<br>🏪 ' + FS.CATS[e.store.it.cat].ko + ' ' + FS.fmtDist(e.store.d) + ' · ' + esc(title(e.store.it)) : '') + '</p>' : '';
     $('#detailBody').innerHTML = '<h3>' + esc(title(it)) + '</h3><div>' + feeTag(it) + e.why.filter(function (w) { return !/요금 모름/.test(w); }).map(function (w) { return '<span class="tag">' + esc(w) + '</span>'; }).join('') + '</div>' + combo +
-      '<div class="go">' + links + '</div><div class="go2"><button id="btnFav">' + (isFav(it) ? '★ 즐겨찾기 빼기' : '☆ 즐겨찾기') + '</button><button id="btnShare">🔗 위치 공유</button>' + (it.fee === 'free' ? '<button id="btnSaved">아낀 돈 적기</button>' : '') + (W5.countryAt(it, airports) === 'CN' && /[\u4e00-\u9fff]/.test(it.name) ? '<button id="btnTaxi">🚕 기사에게 보여 주기</button>' : '') + '</div><dl class="kv">' + kv.map(function (r) { return '<dt>' + r[0] + '</dt><dd style="margin:0">' + (r[0] === '전화' ? r[1] : esc(r[1])) + '</dd>'; }).join('') + '</dl>' +
+      '<div class="go">' + links + '</div><div class="go2"><button id="btnFav">' + (isFav(it) ? '★ 즐겨찾기 빼기' : '☆ 즐겨찾기') + '</button><button id="btnShare">🔗 위치 공유</button>' + (it.fee === 'free' ? '<button id="btnSaved">아낀 돈 적기</button>' : '') + (W5.countryAt(it, airports) === 'CN' && /[\u4e00-\u9fff]/.test(it.name) && ['convenience', 'parking', 'toilet', 'cctv'].indexOf(it.cat) < 0 ? '<button id="btnTaxi">🚕 기사에게 보여 주기</button>' : '') + '</div><dl class="kv">' + kv.map(function (r) { return '<dt>' + r[0] + '</dt><dd style="margin:0">' + (r[0] === '전화' ? r[1] : esc(r[1])) + '</dd>'; }).join('') + '</dl>' +
       '<h4>직접 가 보니 어땠나요?</h4><div class="rep">' +
       [['ok', '맞아요 👍'], ['paid', '유료였어요'], ['closed', '닫혀 있어요'], ['gone', '없어졌어요'], ['dirty', '이용 불편']].map(function (b) { return '<button data-r="' + b[0] + '">' + b[1] + '</button>'; }).join('') + ((it.reports || []).length ? '<button data-r="undo">내 제보 지우기</button>' : '') +
       '</div><p class="small">제보는 이 휴대폰에 저장되어 신뢰도에 바로 반영됩니다. (공유 서버는 다음 단계)</p>';
-    if ($('#btnTaxi')) $('#btnTaxi').onclick = function () { bigSay({ big: '请带我去' + it.name + '。', ko: '이곳으로 가 주세요', lang: 'zh-CN' }); };
+    if ($('#btnTaxi')) $('#btnTaxi').onclick = function () { var n = W5.nearPlace(it); bigSay({ big: '请带我去' + it.name + (n ? '，在' + n.zh + '附近' : '') + '。', ko: '이곳으로 가 주세요' + (n ? ' (' + n.ko + ' 근처)' : ''), lang: 'zh-CN' }); }; // 같은 이름의 가게가 많아 가까운 명소를 함께 알림
     $('#detailBody').querySelector('.rep').onclick = function (ev) {
       var b = ev.target.closest('[data-r]'); if (!b) return;
       if (b.dataset.r === 'undo') { (it.mergedIds || [it.id]).forEach(function (id) { delete st.reports[id]; }); keep('fs_reports', JSON.stringify(st.reports)); $('#detail').close(); toast('제보를 지웠어요. 다시 찾을게요'); return search(st.pos, { quiet: true }); }

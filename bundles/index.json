@@ -7424,5 +7424,26 @@
    "wash"
   ],
   "cc": "CN"
+ },
+ {
+  "name": "칭다오공항",
+  "lat": 36.3603,
+  "lon": 120.0896,
+  "radius": 2500,
+  "date": "2027-01-02",
+  "count": 15,
+  "cats": [
+   "parking",
+   "toilet",
+   "lodging",
+   "water",
+   "convenience",
+   "mart",
+   "food",
+   "cctv",
+   "spot",
+   "wash"
+  ],
+  "cc": "CN"
  }
 ]
