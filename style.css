@@ -4,6 +4,7 @@ html,body{margin:0;height:100%;font-family:system-ui,-apple-system,"Apple SD Got
 #top{position:fixed;top:0;left:0;right:0;z-index:1000;background:#fff;box-shadow:0 1px 6px rgba(0,0,0,.12);padding:max(8px,env(safe-area-inset-top)) 8px 6px}
 #searchForm{display:flex;gap:6px}
 #q{flex:1;min-width:0;font-size:16px;padding:10px 12px;border:1px solid var(--line);border-radius:10px}
+#searchForm #btnMic{background:#d9f0ec;padding:0;min-width:46px;font-size:20px}#searchForm #btnMic.on{background:#e11d48;animation:mic 1s infinite alternate}@keyframes mic{to{opacity:.55}}
 #searchForm button{font-size:15px;padding:0 14px;border:0;border-radius:10px;background:var(--teal);color:#fff}
 #btnLocate{background:#e0f2f1!important;color:var(--teal)!important;font-size:18px!important}
 #modes,#cats{display:flex;gap:6px;overflow-x:auto;padding-top:6px;scrollbar-width:none}

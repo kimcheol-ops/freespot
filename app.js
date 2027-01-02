@@ -112,15 +112,33 @@
     gray: { ko: '흑백', i: '⚪', d: '장소 표시만 또렷하게', look: 'gray' },
     warm: { ko: '따뜻하게', i: '📜', d: '종이 지도 느낌', look: 'warm' },
     topo: { ko: '등산·지형', i: '⛰️', d: '높낮이와 산길', url: 'https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png', o: { maxNativeZoom: 17, attribution: OSM_BY + ', SRTM | <a href="https://opentopomap.org" target="_blank" rel="noopener">OpenTopoMap</a> (CC-BY-SA)' } },
-    sat: { ko: '위성', i: '🛰️', d: '넓게 볼 때 좋아요', url: 'https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless_3857/default/g/{z}/{y}/{x}.jpg', o: { maxNativeZoom: 14, attribution: '<a href="https://cloudless.eox.at" target="_blank" rel="noopener">EOxCloudless</a> by EOX IT Services GmbH (Contains modified Copernicus Sentinel data 2016 &amp; 2017)' } }
+    sat: { ko: '위성', i: '🛰️', d: '넓게 볼 때 좋아요', url: 'https://tiles.maps.eox.at/wmts/1.0.0/s2cloudless_3857/default/g/{z}/{y}/{x}.jpg', o: { maxNativeZoom: 14, attribution: '<a href="https://cloudless.eox.at" target="_blank" rel="noopener">EOxCloudless</a> by EOX IT Services GmbH (Contains modified Copernicus Sentinel data 2016 &amp; 2017)' } },
+    off: { ko: '인터넷 없이', i: '📴', d: '칭다오만 · 휴대폰이 직접 그림' }
   };
   var base = null, baseUrl = '', style = localStorage.getItem('fs_style'); if (!STYLES[style]) style = 'basic';
+  // v0.11 인터넷 없는 지도(칭다오): 지도 그림이 안 오거나 늦으면 그림 밑에 깔아 빈 곳을 채움. 잘 오는 동안에는 자료를 받지 않음
+  var under = null, tileGood = 0;
+  function needUnder() {
+    var on = style === 'off' || under && FSOff.covers(centerPos()); if (on === !!under) return;
+    if (under) { map.removeLayer(under); under = null; }
+  }
+  function putUnder() { if (under || !FSOff.covers(centerPos())) return; under = FSOff.layer({ zIndex: 0 }).addTo(map); }
+  function watchTiles() { // 몇 초 안에 그림이 하나도 안 오면
+    if (under || style === 'off' || !FSOff.covers(centerPos())) return; if (!navigator.onLine) return putUnder();
+    var was = tileGood; clearTimeout(watchTiles.t); watchTiles.t = setTimeout(function () { if (tileGood === was && base && base.isLoading && base.isLoading()) putUnder(); }, 4000);
+  }
+  addEventListener('offline', putUnder);
   function applyStyle() {
+    if (style === 'off') {
+      if (base) { map.removeLayer(base); base = null; baseUrl = ''; } if (!under) under = FSOff.layer({ zIndex: 0 }).addTo(map);
+      map.getPane('tilePane').dataset.look = ''; $('#btnStyle').textContent = STYLES.off.i; return;
+    }
     var s = STYLES[style], url = s.url || OSM_URL, look = style === 'auto' ? (FS.isNight(centerPos()) ? 'dark' : '') : s.look || '';
     if (url !== baseUrl) {
       if (base) map.removeLayer(base);
       var ok = 0, bad = 0, mine = base = L.tileLayer(url, Object.assign({ maxZoom: 19, crossOrigin: true, attribution: OSM_BY }, s.o || {})).addTo(map); baseUrl = url;
-      mine.on('tileload', function () { ok++; }).on('tileerror', function () {
+      mine.on('tileload', function () { ok++; tileGood++; }).on('tileerror', function () {
+        if (bad > 2) putUnder();
         if (++bad >= 4 && !ok && mine === base && url !== OSM_URL && navigator.onLine) { style = 'basic'; applyStyle(); toast('그 지도 서버가 응답하지 않아 기본 지도로 바꿨어요', 4000); } });
     }
     map.getPane('tilePane').dataset.look = look; $('#btnStyle').textContent = s.i;
@@ -132,10 +150,12 @@
   $('#btnStyle').onclick = openStyle;
   $('#btnStyle2').onclick = function () { $('#menu').close(); openStyle(); };
   $('#styleBody').addEventListener('click', function (ev) {
-    var b = ev.target.closest('[data-style]'); if (!b) return; style = b.dataset.style; keep('fs_style', style); applyStyle(); $('#styleDlg').close();
+    var b = ev.target.closest('[data-style]'); if (!b) return; style = b.dataset.style; keep('fs_style', style); if (style !== 'off' && under) { map.removeLayer(under); under = null; } applyStyle(); watchTiles(); $('#styleDlg').close();
+    if (style === 'off' && !FSOff.covers(centerPos())) return toast('지금은 칭다오만 들어 있어요. 「칭다오」를 찾으면 보여요', 4000);
     toast(style === 'sat' && map.getZoom() > 14 ? '위성 사진은 가까이 보면 흐려요. 지도를 넓게 보세요' : '지도를 「' + STYLES[style].ko + '」(으)로 바꿨어요');
   });
-  applyStyle(); setInterval(function () { if (style === 'auto') applyStyle(); }, 300000); map.on('moveend', function () { if (style === 'auto') applyStyle(); });
+  applyStyle(); map.on('moveend', function () { if (style !== 'off') { needUnder(); watchTiles(); } });
+  setInterval(function () { if (style === 'auto') applyStyle(); }, 300000); map.on('moveend', function () { if (style === 'auto') applyStyle(); });
   var layer = L.layerGroup().addTo(map), cctvLayer = L.layerGroup().addTo(map), cctvCanvas = L.canvas({ padding: .3 }), meMarker = null;
   map.on('moveend', function () {
     if (!st.lastQuery || $('#sheet').classList.contains('loading')) return;
@@ -788,6 +808,27 @@
     $('#placeBody').innerHTML = '<p><b>어느 “' + esc(name) + '”인가요?</b></p><div class="go2">' + two.map(function (x, i) { return '<button type="button" data-two="' + i + '">' + esc(x.ko) + '</button>'; }).join('') + '</div>';
     if (!$('#placeDlg').open) $('#placeDlg').showModal();
   }
+  // v0.11 목소리로 찾기: 누를 때만 듣고, 휴대폰의 음성 인식이 글자로 바꿔 줌. 소리는 앱이 저장하지 않음
+  var rec = null, micT = 0;
+  function micOff() { clearTimeout(micT); rec = null; $('#btnMic').classList.remove('on'); }
+  window.fsHeard = function (text, why) {
+    micOff(); var t = FS.spoken(text);
+    if (!t) return toast(why === 'none' ? '이 휴대폰에 음성 인식이 없어요. 「Google」 앱을 설치하거나 켠 뒤 다시 눌러 주세요' : why === 'deny' ? '마이크가 막혀 있어요. 휴대폰 설정 → 앱 → 마이크를 허용해 주세요' : why === 'net' ? '인터넷이 없어 못 들었어요. 글자로 적어 주세요' : '잘 못 들었어요. 🎤을 누르고 다시 말해 주세요', 5000);
+    $('#q').value = t; toast('「' + t + '」(으)로 찾을게요'); runQuery(t);
+  };
+  $('#btnMic').onclick = function () {
+    hideSuggest(); $('#q').blur();
+    if (rec) { rec.abort(); return micOff(); }
+    if (window.FSApp) return window.FSApp.listen ? window.FSApp.listen(navigator.onLine) : toast('목소리로 찾으려면 새 설치 파일이 필요해요. ⋯ 메뉴에서 앱을 새로 받아 주세요', 5000);
+    var R = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!R) return toast('이 브라우저는 목소리로 찾기가 안 돼요. 글자판의 마이크를 눌러 말해 주세요', 5000);
+    var mine = rec = new R(), got = false; rec.lang = 'ko-KR'; rec.maxAlternatives = 1;
+    rec.onresult = function (e) { if (got) return; got = true; window.fsHeard(e.results[0][0].transcript); };
+    rec.onerror = function (e) { if (got || e.error === 'aborted') return; got = true; window.fsHeard('', e.error === 'network' ? 'net' : /not-allowed|service/.test(e.error) ? 'deny' : ''); };
+    rec.onend = function () { if (!got && rec === mine) window.fsHeard(''); };
+    try { rec.start(); } catch (e) { got = true; return window.fsHeard(''); }
+    $('#btnMic').classList.add('on'); toast('듣고 있어요. 「근처 무료 화장실」처럼 말해 주세요', 5000); micT = setTimeout(function () { if (rec === mine) mine.stop(); }, 12000);
+  };
   $('#searchForm').onsubmit = function (ev) { ev.preventDefault(); var t = $('#q').value.trim(); if (t) runQuery(t); };
   function showSuggest() {
     var list = recent.map(function (x) { return ['🕘', x]; }).concat(PRESETS.filter(function (x) { return recent.indexOf(x) < 0; }).map(function (x) { return ['🔎', x]; }));
@@ -891,7 +932,8 @@
   }
   function keepAll(b, parts) {
     var u = ['bundles/index.json', 'data/airports.json'].concat(parts.map(function (x) { return 'bundles/' + encodeURIComponent(x.name) + '.json?v=' + x.date + '-' + x.count; }));
-    return caches.open('trip').then(function (c) { return c.addAll(u.map(function (x) { return new Request(x, { cache: 'reload' }); })); }).then(function () { store('fs_trip', tripList().filter(function (n) { return n !== b.name; }).concat(b.name)); });
+    var more = FSOff.covers(b) ? FSOff.files() : Promise.resolve([]); // 칭다오는 지도 그림 자료도 함께
+    return Promise.all([caches.open('trip'), more]).then(function (x) { var c = x[0]; u = u.concat(x[1]); return c.addAll(u.map(function (x) { return new Request(x, { cache: 'reload' }); })); }).then(function () { store('fs_trip', tripList().filter(function (n) { return n !== b.name; }).concat(b.name)); });
   }
   function dropCity(name) {
     return caches.open('trip').then(function (c) { return c.keys().then(function (ks) { return Promise.all(ks.filter(function (k) { return decodeURIComponent(new URL(k.url).pathname).indexOf('/bundles/' + name) >= 0; }).map(function (k) { return c.delete(k); })); }); })
@@ -900,7 +942,7 @@
   function tripBox(list, cc) {
     if (!window.caches || !('serviceWorker' in navigator)) return '';
     var saved = tripList(), b = set.cc === cc && list.filter(function (x) { return x.name === set.city; })[0];
-    return '<div class="card"><b>✈️ 인터넷 없이 쓸 도시</b><p class="small">떠나기 전 와이파이에서 저장해 두면 인터넷이 없어도 그 도시의 주차장·화장실 목록이 나옵니다. 지도 그림은 한 번 본 곳만 보이니 가 볼 동네를 미리 한 번 열어 두세요. 앱 파일로 설치했다면 앱을 만들 때까지의 도시는 이미 들어 있어요.</p>' +
+    return '<div class="card"><b>✈️ 인터넷 없이 쓸 도시</b><p class="small">떠나기 전 와이파이에서 저장해 두면 인터넷이 없어도 그 도시의 주차장·화장실 목록이 나옵니다. 지도 그림은 한 번 본 곳만 보이니 가 볼 동네를 미리 한 번 열어 두세요(칭다오는 지도까지 함께 저장돼요, 약 4MB). 앱 파일로 설치했다면 앱을 만들 때까지의 도시는 이미 들어 있어요.</p>' +
       (b ? saved.indexOf(b.name) < 0 ? '<button type="button" data-keep="' + esc(b.name) + '">「' + esc(b.name) + '」 저장하기</button>' : '<p>「' + esc(b.name) + '」 저장돼 있어요 ✅</p>' : '<p class="small">위에서 도시를 고른 뒤 이 화면을 다시 열면 저장 단추가 나옵니다.</p>') +
       (saved.length ? '<div class="pick">' + saved.map(function (n) { return '<button type="button" class="chip" data-drop="' + esc(n) + '" aria-label="' + esc(n) + ' 저장 지우기">' + esc(n) + ' ✕</button>'; }).join('') + '</div>' : '') + '</div>';
   }

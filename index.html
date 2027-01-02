@@ -8,12 +8,13 @@
 <link rel="manifest" href="manifest.json">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="lib/leaflet.css">
-<link rel="stylesheet" href="style.css?v=0.10.1">
+<link rel="stylesheet" href="style.css?v=0.11.0">
 </head>
 <body>
 <header id="top">
   <form id="searchForm" autocomplete="off">
-    <input id="q" type="search" placeholder="말로 찾기: 정선 무료 화장실 · 근처 차박" aria-label="장소·조건 검색" enterkeyhint="search">
+    <input id="q" type="search" placeholder="예: 정선 무료 화장실" aria-label="장소·조건 검색" enterkeyhint="search">
+    <button type="button" id="btnMic" aria-label="목소리로 찾기">🎤</button>
     <button type="submit" aria-label="검색">찾기</button>
     <button type="button" id="btnLocate" aria-label="내 위치">◎</button>
   </form>
@@ -105,10 +106,11 @@
 </dialog>
 
 <script src="lib/leaflet.js"></script>
-<script src="logic.js?v=0.10.1"></script>
-<script src="rest.js?v=0.10.1"></script>
-<script src="world.js?v=0.10.1"></script>
-<script src="trend.js?v=0.10.1"></script>
-<script src="app.js?v=0.10.1"></script>
+<script src="logic.js?v=0.11.0"></script>
+<script src="rest.js?v=0.11.0"></script>
+<script src="world.js?v=0.11.0"></script>
+<script src="trend.js?v=0.11.0"></script>
+<script src="offmap.js?v=0.11.0"></script>
+<script src="app.js?v=0.11.0"></script>
 </body>
 </html>

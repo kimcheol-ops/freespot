@@ -817,6 +817,12 @@
     return out;
   }
 
+  /** 목소리로 들은 말을 찾는 말로 다듬음: 「정선에 있는 무료 화장실 찾아 주세요」 → 「정선 무료 화장실」 */
+  function spoken(text) {
+    return (' ' + String(text || '') + ' ').replace(/[.?!,]/g, ' ').replace(/\s(쉼표\s?지도야?|저기요?|음+|어+|그+)(?=\s)/g, ' ')
+      .replace(/(찾아|알려|보여|검색해|안내해|말해)\s?(줘요?|주세요|줄래요?|줄\s?수\s?있(어요?|나요))|찾아봐|검색해|어디\s?(있어요?|있나요|있지|에요|예요|야|인가요)|가고\s?싶어요?|(이|가)?\s?필요해요?|부탁해요?/g, ' ')
+      .replace(/([가-힣]{2,})(에서|에는|에)\s(?=\S)/g, '$1 ').replace(/(화장실|주차장|편의점|마트|식당|숙소|쉼터|캠핑장|카페|맛집)(을|를|은|는|이|가|으로|로|좀)(?=\s)/g, '$1').replace(/\s+/g, ' ').trim();
+  }
   /** 「내 차」「차 세운 곳」을 묻는 말인가. 「내 차박 자리」 같은 말은 아님 */
   function asksMyCar(text) { return /(^|\s)내\s?차(?!박)|차\s?세운|세워\s?둔\s?(차|곳)|(^|\s)내\s?주차\s?(자리|위치)/.test(text); }
   /** 나침반 방향: { deg, ko } */
@@ -845,7 +851,7 @@
   }
 
   var api = {
-    parseQuery: parseQuery, asksMyCar: asksMyCar, agoText: agoText, dirTo: dirTo, travelText: travelText, cacheFind: cacheFind,
+    parseQuery: parseQuery, spoken: spoken, asksMyCar: asksMyCar, agoText: agoText, dirTo: dirTo, travelText: travelText, cacheFind: cacheFind,
     fetchHedged: fetchHedged,
     CATS: CATS, FEE_KO: FEE_KO, OWNER_KO: OWNER_KO, ACCESS_KO: ACCESS_KO, PARAMS: PARAMS, PARAMS_V01: PARAMS_V01, cloneParams: cloneParams, MODES: MODES,
     haversine: haversine, fmtDist: fmtDist, inKorea: inKorea, isOpenAt: isOpenAt, hoursKo: hoursKo, is24h: is24h,
@@ -854,7 +860,7 @@
     dedupe: dedupe, confidence: confidence, buildIndex: buildIndex, nearby: nearby, safety: safety,
     evaluate: evaluate, rank: rank, restCombos: restCombos, shouldRequery: shouldRequery, nextRadius: nextRadius, radiusForSpeed: radiusForSpeed, markFeeDoubt: markFeeDoubt,
     OVERPASS_ENDPOINTS: OVERPASS_ENDPOINTS, buildOverpassQuery: buildOverpassQuery, fetchWithFallback: fetchWithFallback,
-    version: '0.10.1', cityOf: cityOf, isNight: isNight, sunTimes: sunTimes, shelterNow: shelterNow, shelterMaybeShut: shelterMaybeShut, krHoliday: krHoliday, holidayShut: holidayShut, isCamp: isCamp, cellsIn: cellsIn, fieldStats: fieldStats, inGate: inGate, stationMaybeShut: stationMaybeShut, mergeReports: mergeReports, mapLink: mapLink, meText: meText, smsHref: smsHref
+    version: '0.11.0', cityOf: cityOf, isNight: isNight, sunTimes: sunTimes, shelterNow: shelterNow, shelterMaybeShut: shelterMaybeShut, krHoliday: krHoliday, holidayShut: holidayShut, isCamp: isCamp, cellsIn: cellsIn, fieldStats: fieldStats, inGate: inGate, stationMaybeShut: stationMaybeShut, mergeReports: mergeReports, mapLink: mapLink, meText: meText, smsHref: smsHref
   };
   root.FS = api;
   if (typeof module !== 'undefined') module.exports = api;

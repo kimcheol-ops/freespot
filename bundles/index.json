@@ -7445,5 +7445,26 @@
    "wash"
   ],
   "cc": "CN"
+ },
+ {
+  "name": "칭다오전체",
+  "lat": 36.15,
+  "lon": 120.39,
+  "radius": 33000,
+  "date": "2027-01-01",
+  "count": 3287,
+  "cats": [
+   "parking",
+   "toilet",
+   "lodging",
+   "water",
+   "convenience",
+   "mart",
+   "food",
+   "cctv",
+   "spot",
+   "wash"
+  ],
+  "cc": "CN"
  }
 ]
